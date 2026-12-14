@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="250" viewBox="0 0 1200 250" role="img" aria-label="Quotation workflow">
+ <style>
+  .n{font-family:'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif;font-size:18px;font-weight:800;fill:#fff}
+  .h{font-family:'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif;font-size:16px;font-weight:700;fill:#3a0b1b}
+  .s{font-family:'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif;font-size:13px;fill:#6e525c}
+  .flow{stroke-dasharray:8 10;animation:dash 1.2s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-18}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+ </style>
+ <rect width="1200" height="250" rx="20" fill="#ffffff" stroke="#f3e3e8"/>
+ <text x="40" y="38" font-family="'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#6b122b" letter-spacing="2">END-TO-END QUOTATION WORKFLOW</text>
+ <line x1="60" y1="110" x2="1140" y2="110" stroke="#d8a7b4" stroke-width="4" class="flow"/>
+ <circle r="7" fill="#d4a359"><animateMotion dur="7s" repeatCount="indefinite" path="M60 110 H1140"/></circle>
+ 
+  <g>
+   <circle cx="60" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="60" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.000;0.040;0.160;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.000;0.040;0.160;1"/></circle>
+   <circle cx="60" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.000;0.040;0.200;1"/></circle>
+   <text x="60" y="116" text-anchor="middle" class="n">1</text>
+   <text x="60" y="176" text-anchor="middle" class="h">Sign in</text>
+   <text x="60" y="198" text-anchor="middle" class="s">RBAC loaded</text>
+  </g>
+  <g>
+   <circle cx="240" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="240" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.142;0.183;0.303;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.142;0.183;0.303;1"/></circle>
+   <circle cx="240" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.142;0.183;0.343;1"/></circle>
+   <text x="240" y="116" text-anchor="middle" class="n">2</text>
+   <text x="240" y="176" text-anchor="middle" class="h">Customer</text>
+   <text x="240" y="198" text-anchor="middle" class="s">&amp; contact</text>
+  </g>
+  <g>
+   <circle cx="420" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="420" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.285;0.326;0.446;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.285;0.326;0.446;1"/></circle>
+   <circle cx="420" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.285;0.326;0.486;1"/></circle>
+   <text x="420" y="116" text-anchor="middle" class="n">3</text>
+   <text x="420" y="176" text-anchor="middle" class="h">Products</text>
+   <text x="420" y="198" text-anchor="middle" class="s">qty · MOQ</text>
+  </g>
+  <g>
+   <circle cx="600" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="600" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.428;0.469;0.589;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.428;0.469;0.589;1"/></circle>
+   <circle cx="600" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.428;0.469;0.629;1"/></circle>
+   <text x="600" y="116" text-anchor="middle" class="n">4</text>
+   <text x="600" y="176" text-anchor="middle" class="h">Server calc</text>
+   <text x="600" y="198" text-anchor="middle" class="s">price · GST</text>
+  </g>
+  <g>
+   <circle cx="780" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="780" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.570;0.611;0.731;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.570;0.611;0.731;1"/></circle>
+   <circle cx="780" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.570;0.611;0.771;1"/></circle>
+   <text x="780" y="116" text-anchor="middle" class="n">5</text>
+   <text x="780" y="176" text-anchor="middle" class="h">Preview</text>
+   <text x="780" y="198" text-anchor="middle" class="s">exact template</text>
+  </g>
+  <g>
+   <circle cx="960" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="960" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.713;0.754;0.874;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.713;0.754;0.874;1"/></circle>
+   <circle cx="960" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.713;0.754;0.914;1"/></circle>
+   <text x="960" y="116" text-anchor="middle" class="n">6</text>
+   <text x="960" y="176" text-anchor="middle" class="h">Issue</text>
+   <text x="960" y="198" text-anchor="middle" class="s">number · PDF</text>
+  </g>
+  <g>
+   <circle cx="1140" cy="110" r="34" fill="#f7ebef" stroke="#d8a7b4" stroke-width="2"/>
+   <circle cx="1140" cy="110" r="34" fill="none" stroke="#6b122b" stroke-width="3" opacity="0">
+     <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.856;0.897;1.017;1"/>
+     <animate attributeName="r" dur="7s" repeatCount="indefinite" values="34;34;34;46;46" keyTimes="0;0.856;0.897;1.017;1"/></circle>
+   <circle cx="1140" cy="110" r="24" fill="#8c1d40">
+     <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#8c1d40;#8c1d40;#d4a359;#8c1d40;#8c1d40" keyTimes="0;0.856;0.897;1.057;1"/></circle>
+   <text x="1140" y="116" text-anchor="middle" class="n">7</text>
+   <text x="1140" y="176" text-anchor="middle" class="h">History</text>
+   <text x="1140" y="198" text-anchor="middle" class="s">revise · audit</text>
+  </g>
+</svg>

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="NexziByte Quotation Management">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#210710"><animate attributeName="stop-color" values="#210710;#3a0b1b;#210710" dur="10s" repeatCount="indefinite"/></stop>
+   <stop offset="0.55" stop-color="#3a0b1b"><animate attributeName="stop-color" values="#3a0b1b;#4a0e22;#3a0b1b" dur="10s" repeatCount="indefinite"/></stop>
+   <stop offset="1" stop-color="#6b122b"><animate attributeName="stop-color" values="#6b122b;#8c1d40;#6b122b" dur="10s" repeatCount="indefinite"/></stop>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#d4a359" stop-opacity="0.55"/><stop offset="1" stop-color="#d4a359" stop-opacity="0"/></radialGradient>
+  <linearGradient id="title" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#f1d49b"/><stop offset="1" stop-color="#ffffff"/>
+   <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="6s" repeatCount="indefinite"/></linearGradient>
+  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#ffffff" stroke-opacity="0.05"/></pattern>
+  <clipPath id="round"><rect width="1200" height="360" rx="22"/></clipPath>
+ </defs>
+ <style>
+  .t{font-family:'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif;}
+  .sub{font-family:'Segoe UI', Inter, -apple-system, Helvetica, Arial, sans-serif;font-size:20px;fill:#f3e3e8;font-weight:500}
+  .float{animation:float 7s ease-in-out infinite}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  .tw{animation:tw 3s ease-in-out infinite}
+  @keyframes tw{0%,100%{opacity:.15}50%{opacity:1}}
+  .in{animation:in 1.2s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .pulse{animation:pulse 2.4s ease-in-out infinite;transform-origin:96px 70px}
+  @keyframes pulse{0%,100%{opacity:.9}50%{opacity:.45}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+ </style>
+ <g clip-path="url(#round)">
+  <rect width="1200" height="360" fill="url(#bg)"/>
+  <rect width="1200" height="360" fill="url(#grid)"/>
+  <circle cx="980" cy="170" r="230" fill="url(#glow)"><animate attributeName="r" values="210;250;210" dur="8s" repeatCount="indefinite"/></circle>
+  <circle cx="160" cy="330" r="160" fill="url(#glow)" opacity="0.5"/>
+  <circle cx="120" cy="60" r="1.6" fill="#f3e3e8" class="tw" style="animation-delay:0s"/><circle cx="420" cy="40" r="1.2" fill="#f3e3e8" class="tw" style="animation-delay:0.8s"/><circle cx="640" cy="90" r="1.8" fill="#f3e3e8" class="tw" style="animation-delay:1.6s"/><circle cx="760" cy="300" r="1.4" fill="#f3e3e8" class="tw" style="animation-delay:0.4s"/><circle cx="300" cy="320" r="1.2" fill="#f3e3e8" class="tw" style="animation-delay:1.2s"/><circle cx="1140" cy="40" r="1.6" fill="#f3e3e8" class="tw" style="animation-delay:2s"/><circle cx="560" cy="330" r="1.3" fill="#f3e3e8" class="tw" style="animation-delay:2.6s"/><circle cx="1160" cy="320" r="1.5" fill="#f3e3e8" class="tw" style="animation-delay:0.3s"/>
+  
+  <g class="float" style="animation-delay:-0s">
+   <g transform="translate(850 62) rotate(-8) scale(0.86)">
+    <rect width="150" height="190" rx="14" fill="#ffffff" fill-opacity="0.10" stroke="#d8a7b4" stroke-opacity="0.45"/>
+    <rect x="18" y="20" width="70" height="9" rx="4.5" fill="#f3e3e8" fill-opacity="0.85"/>
+    <rect x="18" y="38" width="110" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="18" y="52" width="96" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="18" y="74" width="114" height="44" rx="6" fill="#6b122b" fill-opacity="0.35"/>
+    <rect x="18" y="130" width="60" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="86" y="150" width="46" height="18" rx="9" fill="#d4a359" fill-opacity="0.75"/>
+   </g></g>
+  <g class="float" style="animation-delay:-1.2s">
+   <g transform="translate(1020 52) rotate(7) scale(0.86)">
+    <rect width="150" height="190" rx="14" fill="#ffffff" fill-opacity="0.10" stroke="#d8a7b4" stroke-opacity="0.45"/>
+    <rect x="18" y="20" width="70" height="9" rx="4.5" fill="#f3e3e8" fill-opacity="0.85"/>
+    <rect x="18" y="38" width="110" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="18" y="52" width="96" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="18" y="74" width="114" height="44" rx="6" fill="#6b122b" fill-opacity="0.35"/>
+    <rect x="18" y="130" width="60" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="86" y="150" width="46" height="18" rx="9" fill="#d4a359" fill-opacity="0.75"/>
+   </g></g>
+  <g class="float" style="animation-delay:-2.4s">
+   <g transform="translate(935 150) rotate(-3) scale(0.86)">
+    <rect width="150" height="190" rx="14" fill="#ffffff" fill-opacity="0.10" stroke="#d8a7b4" stroke-opacity="0.45"/>
+    <rect x="18" y="20" width="70" height="9" rx="4.5" fill="#f3e3e8" fill-opacity="0.85"/>
+    <rect x="18" y="38" width="110" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="18" y="52" width="96" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="18" y="74" width="114" height="44" rx="6" fill="#6b122b" fill-opacity="0.35"/>
+    <rect x="18" y="130" width="60" height="6" rx="3" fill="#d8a7b4" fill-opacity="0.45"/>
+    <rect x="86" y="150" width="46" height="18" rx="9" fill="#d4a359" fill-opacity="0.75"/>
+   </g></g>
+  <g opacity="0"><animate attributeName="opacity" values="0;1" dur="1s" fill="freeze"/>
+   <rect x="80" y="58" width="236" height="30" rx="15" fill="#ffffff" fill-opacity="0.10" stroke="#d4a359" stroke-opacity="0.5"/>
+   <circle cx="96" cy="73" r="5" fill="#d4a359" class="pulse"/>
+   <text x="110" y="78" class="t" font-size="13" font-weight="600" fill="#f3e3e8" letter-spacing="1.5">NEXZIBYTE SOLUTIONS</text>
+  </g>
+  <g opacity="0"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.2;1" dur="1.3s" fill="freeze"/>
+   <text x="78" y="160" font-family="'Playfair Display', Didot, 'Bodoni MT', Georgia, 'Times New Roman', serif" font-size="60" font-weight="700" fill="url(#title)" letter-spacing="-0.5">Quotation Generation</text>
+   <text x="78" y="222" font-family="'Playfair Display', Didot, 'Bodoni MT', Georgia, 'Times New Roman', serif" font-size="60" font-weight="700" fill="url(#title)" letter-spacing="-0.5">&amp; Management</text>
+  </g>
+  
+  <clipPath id="c0"><rect x="80" y="244" height="34" width="0">
+    <animate attributeName="width" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.0850;0.2100;0.2500;1" values="0;411;411;0;0" calcMode="linear"/></rect></clipPath>
+  <text x="80" y="268" clip-path="url(#c0)" class="sub">Server-calculated pricing. Zero tampering.</text>
+  <rect y="247" width="3" height="26" rx="1.5" fill="#d4a359" x="80" opacity="0">
+    <animate attributeName="x" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.0850;0.2100;0.2500;1" values="80;491;491;80;80"/>
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.0850;0.2100;0.2500;1" values="1;1;1;0;0" calcMode="discrete"/></rect>
+  <clipPath id="c1"><rect x="80" y="244" height="34" width="0">
+    <animate attributeName="width" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.2500;0.3350;0.4600;0.5000;1" values="0;0;363;363;0;0" calcMode="linear"/></rect></clipPath>
+  <text x="80" y="268" clip-path="url(#c1)" class="sub">Concurrency-safe quotation numbering.</text>
+  <rect y="247" width="3" height="26" rx="1.5" fill="#d4a359" x="80" opacity="0">
+    <animate attributeName="x" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.2500;0.3350;0.4600;0.5000;1" values="80;80;443;443;80;80"/>
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.2500;0.3350;0.4600;0.5000;1" values="0;1;1;1;0;0" calcMode="discrete"/></rect>
+  <clipPath id="c2"><rect x="80" y="244" height="34" width="0">
+    <animate attributeName="width" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.5000;0.5850;0.7100;0.7500;1" values="0;0;497;497;0;0" calcMode="linear"/></rect></clipPath>
+  <text x="80" y="268" clip-path="url(#c2)" class="sub">Immutable snapshots, stored PDFs, full audit trail.</text>
+  <rect y="247" width="3" height="26" rx="1.5" fill="#d4a359" x="80" opacity="0">
+    <animate attributeName="x" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.5000;0.5850;0.7100;0.7500;1" values="80;80;577;577;80;80"/>
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.5000;0.5850;0.7100;0.7500;1" values="0;1;1;1;0;0" calcMode="discrete"/></rect>
+  <clipPath id="c3"><rect x="80" y="244" height="34" width="0">
+    <animate attributeName="width" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.7500;0.8350;0.9600;1.0000;1" values="0;0;382;382;0;0" calcMode="linear"/></rect></clipPath>
+  <text x="80" y="268" clip-path="url(#c3)" class="sub">Castrol &amp; Tegutec templates, versioned.</text>
+  <rect y="247" width="3" height="26" rx="1.5" fill="#d4a359" x="80" opacity="0">
+    <animate attributeName="x" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.7500;0.8350;0.9600;1.0000;1" values="80;80;462;462;80;80"/>
+    <animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0;0.7500;0.8350;0.9600;1.0000;1" values="0;1;1;1;0;0" calcMode="discrete"/></rect>
+  <g opacity="0.9">
+   <path d="M0 340 Q 150 316 300 340 T 600 340 T 900 340 T 1200 340 V 360 H 0Z" fill="#6b122b" fill-opacity="0.35">
+    <animate attributeName="d" dur="9s" repeatCount="indefinite" values="M0 340 Q 150 316 300 340 T 600 340 T 900 340 T 1200 340 V 360 H 0Z;M0 336 Q 150 356 300 336 T 600 336 T 900 336 T 1200 336 V 360 H 0Z;M0 340 Q 150 316 300 340 T 600 340 T 900 340 T 1200 340 V 360 H 0Z"/></path>
+  </g>
+ </g>
+</svg>

@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { cn } from '../lib/format';
 import { Button, Field, Textarea } from './primitives';
@@ -93,9 +94,10 @@ export function Dialog({ open, onClose, title, children, footer, width = 'md' }:
       prev?.focus();
     };
   }, [open]);
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
   const w = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' }[width];
-  return (
+  // Portalled to <body>: <main> forms its own stacking context, which would otherwise keep dialogs under the sticky header.
+  return createPortal(
     <div className="fx-overlay no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 pt-[8vh] backdrop-blur-[5px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
@@ -116,7 +118,8 @@ export function Dialog({ open, onClose, title, children, footer, width = 'md' }:
         <div className="px-5 py-5">{children}</div>
         {footer && <div className="flex justify-end gap-2.5 border-t border-line bg-surface/55 px-5 py-3.5">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
