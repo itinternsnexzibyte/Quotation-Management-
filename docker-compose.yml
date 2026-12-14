@@ -1,0 +1,46 @@
+# PostgreSQL 17 + Quotation API + Quotation web.
+#   Development database only:  docker compose up -d postgres
+#   Whole stack:                create infra/docker/quotation-api.env from the .example file, then
+#                               POSTGRES_PASSWORD=<secret> docker compose --profile app up -d --build
+# Put an HTTPS reverse proxy in front of the web container in production (see docs/DEPLOYMENT.md).
+name: quotation-management
+
+services:
+  postgres:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nexzi_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexzi_dev_only}
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8'
+    ports:
+      - '5434:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-nexzi_dev}']
+      interval: 5s
+      retries: 20
+
+  quotation-api:
+    profiles: ['app']
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile, args: { APP: quotation-api } }
+    restart: unless-stopped
+    depends_on: { postgres: { condition: service_healthy } }
+    env_file: [infra/docker/quotation-api.env]
+    environment:
+      RUN_MIGRATIONS: 'true'
+    volumes: [quotation-files:/var/lib/nexzi/storage]
+
+  quotation-web:
+    profiles: ['app']
+    build: { context: ., dockerfile: infra/docker/web.Dockerfile, args: { APP: quotation-web, API_INTERNAL_URL: 'http://quotation-api:4101' } }
+    restart: unless-stopped
+    environment: { PORT: '3101' }
+    depends_on: [quotation-api]
+    ports: ['3101:3101']
+
+volumes:
+  pgdata:
+  quotation-files:

@@ -1,0 +1,43 @@
+{
+  "name": "quotation-management",
+  "private": true,
+  "version": "1.0.0",
+  "description": "NexziByte Quotation Generation & Management web application (API + web + shared packages)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "db:start": "node infra/dev-db/start-embedded-postgres.mjs",
+    "prisma:generate": "npm run prisma:generate -w @nexzi/quotation-api",
+    "db:migrate": "npm run db:migrate -w @nexzi/quotation-api",
+    "db:seed": "npm run db:seed -w @nexzi/quotation-api",
+    "dev:api": "npm run dev -w @nexzi/quotation-api",
+    "dev:web": "npm run dev -w @nexzi/quotation-web",
+    "start": "npm run start -w @nexzi/quotation-web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run test -w @nexzi/server-core && npm run test -w @nexzi/quotation-api",
+    "build": "npm run build -w @nexzi/quotation-api && npm run build -w @nexzi/quotation-web",
+    "build:web": "npm run build -w @nexzi/quotation-web",
+    "backup:db": "node infra/scripts/backup-db.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.6.0-beta.15",
+    "esbuild": "^0.28.2",
+    "eslint": "9.36.0",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "8.44.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@embedded-postgres/windows-x64@17.6.0-beta.15": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true
+  }
+}

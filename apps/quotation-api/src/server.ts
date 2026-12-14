@@ -1,0 +1,22 @@
+import { closePdfBrowser } from '@nexzi/server-core';
+import { createApp, logger } from './app';
+import { prepareDatabase } from './database-bootstrap';
+import { config } from './config';
+import { prisma } from './db';
+
+prepareDatabase(logger).catch((err: Error) => logger.error({ err: err.message }, 'Start-up database preparation failed'));
+
+const app = createApp();
+const server = app.listen(config.PORT, () => {
+  logger.info({ port: config.PORT }, `Quotation API listening on http://localhost:${config.PORT} (docs: /docs)`);
+});
+
+async function shutdown(signal: string) {
+  logger.info({ signal }, 'Shutting down');
+  server.close();
+  await closePdfBrowser();
+  await prisma.$disconnect();
+  process.exit(0);
+}
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));

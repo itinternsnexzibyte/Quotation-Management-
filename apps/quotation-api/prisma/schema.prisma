@@ -1,0 +1,506 @@
+// Quotation Management — database schema (PostgreSQL, database "quotation").
+// Money is DECIMAL; never floating point. Issued quotations and their items are protected by
+// database triggers (migration 0002_integrity_triggers) in addition to application checks.
+
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../generated/client"
+  // native for local development, debian-openssl-3.0.x for the Docker image
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- Identity & access
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  description String?
+  /// Disabled roles cannot sign in (e.g. VIEWER until the client confirms it).
+  enabled     Boolean          @default(true)
+  isSystem    Boolean          @default(true)
+  permissions RolePermission[]
+  users       User[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId         String @db.Uuid
+  permissionCode String
+  role           Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionCode])
+  @@map("role_permissions")
+}
+
+model User {
+  id                 String      @id @default(uuid()) @db.Uuid
+  email              String      @unique
+  name               String
+  passwordHash       String
+  roleId             String      @db.Uuid
+  role               Role        @relation(fields: [roleId], references: [id])
+  status             UserStatus  @default(ACTIVE)
+  failedLoginCount   Int         @default(0)
+  lockedUntil        DateTime?
+  mustChangePassword Boolean     @default(false)
+  lastLoginAt        DateTime?
+  /// Engineer code used in the quotation number (format pending client confirmation).
+  engineerCode       String?     @unique
+  phone              String?
+  designation        String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  createdById        String?     @db.Uuid
+  updatedById        String?     @db.Uuid
+  sessions           Session[]
+  quotationsSent     Quotation[] @relation("QuotationSender")
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Session {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  ip         String?
+  userAgent  String?
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Append-only (UPDATE/DELETE blocked by trigger).
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  occurredAt DateTime @default(now())
+  actorId    String?  @db.Uuid
+  actorEmail String?
+  action     String
+  entity     String
+  entityId   String?
+  before     Json?
+  after      Json?
+  metadata   Json?
+  ip         String?
+
+  @@index([occurredAt])
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+/// Configurable business settings (company/sender details, numbering, defaults). Values are JSON
+/// validated by the API; every change is audited.
+model Setting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?  @db.Uuid
+
+  @@map("settings")
+}
+
+// ---------------------------------------------------------------- Masters
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Customer {
+  id                   String            @id @default(uuid()) @db.Uuid
+  /// System-generated, unique, never reused.
+  customerCode         String            @unique
+  companyName          String
+  addressLine1         String
+  addressLine2         String?
+  city                 String?
+  state                String?
+  pincode              String?
+  country              String            @default("India")
+  gstin                String?
+  phone                String?
+  email                String?
+  defaultPaymentTerms  String?
+  defaultDeliveryTerms String?
+  notes                String?
+  status               RecordStatus      @default(ACTIVE)
+  contacts             CustomerContact[]
+  quotations           Quotation[]
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  createdById          String?           @db.Uuid
+  updatedById          String?           @db.Uuid
+
+  @@index([companyName])
+  @@index([status])
+  @@index([createdAt])
+  @@map("customers")
+}
+
+model CustomerContact {
+  id          String      @id @default(uuid()) @db.Uuid
+  customerId  String      @db.Uuid
+  customer    Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  name        String
+  designation String?
+  phone       String?
+  email       String?
+  isPrimary   Boolean     @default(false)
+  active      Boolean     @default(true)
+  quotations  Quotation[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  createdById String?     @db.Uuid
+  updatedById String?     @db.Uuid
+
+  @@index([customerId])
+  @@map("customer_contacts")
+}
+
+enum Uom {
+  LITRE
+  KG
+}
+
+model Product {
+  id            String          @id @default(uuid()) @db.Uuid
+  productCode   String          @unique
+  name          String
+  /// Approved description. Quotation users cannot change it on a quotation.
+  description   String
+  packageSize   Decimal         @db.Decimal(12, 3)
+  uom           Uom
+  /// Minimum order quantity, in the same quantity unit used on quotation lines.
+  moq           Decimal         @db.Decimal(12, 3)
+  status        RecordStatus    @default(ACTIVE)
+  prices        ProductPrice[]
+  pricingRules  PricingRule[]
+  items         QuotationItem[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  createdById   String?         @db.Uuid
+  updatedById   String?         @db.Uuid
+
+  @@index([name])
+  @@index([status])
+  @@map("products")
+}
+
+/// Versioned approved prices. Rows are never edited after creation: a change is a new version, and
+/// a version can only be retired. Issued quotations keep their own copy of the values.
+model ProductPrice {
+  id              String          @id @default(uuid()) @db.Uuid
+  productId       String          @db.Uuid
+  product         Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  version         Int
+  listPrice       Decimal         @db.Decimal(14, 2)
+  unitPrice       Decimal         @db.Decimal(14, 2)
+  discountPercent Decimal         @default(0) @db.Decimal(5, 2)
+  effectiveFrom   DateTime        @db.Date
+  effectiveTo     DateTime?       @db.Date
+  retiredAt       DateTime?
+  retiredById     String?         @db.Uuid
+  note            String?
+  createdAt       DateTime        @default(now())
+  createdById     String?         @db.Uuid
+  items           QuotationItem[]
+
+  @@unique([productId, version])
+  @@index([productId, effectiveFrom])
+  @@map("product_prices")
+}
+
+enum RuleScope {
+  GLOBAL
+  TEMPLATE
+  PRODUCT
+}
+
+/// Which approved price the calculation starts from.
+enum BasePrice {
+  UNIT_PRICE
+  LIST_PRICE
+}
+
+/// Whether the approved price is per package or per litre/kg of the package.
+enum PriceBasis {
+  PER_PACK
+  PER_UOM
+}
+
+enum DiscountMode {
+  NONE
+  PERCENT
+}
+
+enum GstMode {
+  EXCLUSIVE
+  INCLUSIVE
+  NOT_APPLICABLE
+}
+
+enum FreightMode {
+  NOT_APPLICABLE
+  INCLUDED
+  EXTRA_AT_ACTUALS
+  FIXED_PER_QUOTATION
+  PER_UNIT
+  PERCENT_OF_TAXABLE
+}
+
+enum RoundingRule {
+  HALF_UP
+  HALF_EVEN
+  UP
+  DOWN
+}
+
+/// Calculation rules, configurable per product, per template or globally. The most specific
+/// active rule wins (product, then template, then global).
+model PricingRule {
+  id                   String            @id @default(uuid()) @db.Uuid
+  name                 String
+  scope                RuleScope
+  productId            String?           @db.Uuid
+  product              Product?          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  templateId           String?           @db.Uuid
+  template             QuotationTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  basePrice            BasePrice         @default(UNIT_PRICE)
+  priceBasis           PriceBasis        @default(PER_PACK)
+  discountMode         DiscountMode      @default(PERCENT)
+  /// Upper limit for authorised discount changes on a quotation (null = no limit below 100%).
+  maxDiscountPercent   Decimal?          @db.Decimal(5, 2)
+  gstMode              GstMode           @default(EXCLUSIVE)
+  gstRate              Decimal           @db.Decimal(5, 2)
+  freightMode          FreightMode       @default(NOT_APPLICABLE)
+  freightValue         Decimal?          @db.Decimal(14, 2)
+  freightGstApplicable Boolean           @default(false)
+  unitScale            Int               @default(2)
+  roundingRule         RoundingRule      @default(HALF_UP)
+  roundGrandTotal      Boolean           @default(false)
+  effectiveFrom        DateTime          @db.Date
+  effectiveTo          DateTime?         @db.Date
+  active               Boolean           @default(true)
+  /// True only once the rule has been reconciled against the client's sample quotations.
+  clientApproved       Boolean           @default(false)
+  notes                String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  createdById          String?           @db.Uuid
+  updatedById          String?           @db.Uuid
+  items                QuotationItem[]
+
+  @@index([scope, active])
+  @@index([productId])
+  @@index([templateId])
+  @@map("pricing_rules")
+}
+
+// ---------------------------------------------------------------- Templates
+
+model QuotationTemplate {
+  id           String            @id @default(uuid()) @db.Uuid
+  code         String            @unique
+  name         String
+  description  String?
+  active       Boolean           @default(true)
+  versions     TemplateVersion[]
+  quotations   Quotation[]
+  pricingRules PricingRule[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  createdById  String?           @db.Uuid
+  updatedById  String?           @db.Uuid
+
+  @@map("templates")
+}
+
+enum TemplateVersionStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+/// A versioned layout: fixed blocks, dynamic placeholders, repeating product rows and optional
+/// sections. Published versions are immutable (trigger), so issued quotations always re-render
+/// identically.
+model TemplateVersion {
+  id             String                @id @default(uuid()) @db.Uuid
+  templateId     String                @db.Uuid
+  template       QuotationTemplate     @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  version        Int
+  status         TemplateVersionStatus @default(DRAFT)
+  /// True only after the client has approved a rendered sample in writing.
+  clientApproved Boolean               @default(false)
+  approvedAt     DateTime?
+  approvedById   String?               @db.Uuid
+  layoutHtml     String
+  styles         String
+  /// Fixed wording (terms, greeting, closing, footer...) keyed by block name.
+  fixedContent   Json
+  /// Embedded assets such as the logo, stored as data URIs so rendering needs no network.
+  assets         Json                  @default("{}")
+  notes          String?
+  createdAt      DateTime              @default(now())
+  createdById    String?               @db.Uuid
+  publishedAt    DateTime?
+  publishedById  String?               @db.Uuid
+  quotations     Quotation[]
+
+  @@unique([templateId, version])
+  @@map("template_versions")
+}
+
+// ---------------------------------------------------------------- Quotations
+
+enum QuotationStatus {
+  DRAFT
+  ISSUED
+  SUPERSEDED
+  CANCELLED
+}
+
+model Quotation {
+  id                String            @id @default(uuid()) @db.Uuid
+  /// Customer-facing number, assigned when the quotation is issued. Never reused.
+  quotationNumber   String?           @unique
+  status            QuotationStatus   @default(DRAFT)
+  customerId        String            @db.Uuid
+  customer          Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contactId         String?           @db.Uuid
+  contact           CustomerContact?  @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  templateId        String            @db.Uuid
+  template          QuotationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  /// Template version frozen at issue; re-rendering always uses it.
+  templateVersionId String?           @db.Uuid
+  templateVersion   TemplateVersion?  @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  subject           String
+  reference         String?
+  customerInquiry   String?
+  quotationDate     DateTime          @db.Date
+  deliveryTerms     String?
+  paymentTerms      String?
+  priceValidityDays Int?
+  validUntil        DateTime?         @db.Date
+  additionalNotes   String?
+  senderUserId      String            @db.Uuid
+  sender            User              @relation("QuotationSender", fields: [senderUserId], references: [id], onDelete: Restrict)
+  customerSnapshot  Json?
+  senderSnapshot    Json?
+  /// Complete data the document was rendered from at issue.
+  renderSnapshot    Json?
+  subtotal          Decimal           @default(0) @db.Decimal(14, 2)
+  discountTotal     Decimal           @default(0) @db.Decimal(14, 2)
+  taxableTotal      Decimal           @default(0) @db.Decimal(14, 2)
+  gstTotal          Decimal           @default(0) @db.Decimal(14, 2)
+  freightTotal      Decimal           @default(0) @db.Decimal(14, 2)
+  roundOff          Decimal           @default(0) @db.Decimal(14, 2)
+  grandTotal        Decimal           @default(0) @db.Decimal(14, 2)
+  /// Free-text freight note shown when freight is not a calculated amount.
+  freightNote       String?
+  revisionOfId      String?           @unique @db.Uuid
+  revisionOf        Quotation?        @relation("Revision", fields: [revisionOfId], references: [id], onDelete: Restrict)
+  revisedBy         Quotation?        @relation("Revision")
+  revisionNo        Int               @default(0)
+  /// First quotation of a revision chain (itself for originals).
+  rootId            String?           @db.Uuid
+  /// Idempotency key from the client, so a double-click cannot create two quotations.
+  clientRequestId   String?           @unique
+  issuedAt          DateTime?
+  issuedById        String?           @db.Uuid
+  cancelledAt       DateTime?
+  cancelledById     String?           @db.Uuid
+  cancelReason      String?
+  pdfKey            String?
+  pdfSha256         String?
+  pdfGeneratedAt    DateTime?
+  items             QuotationItem[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  createdById       String            @db.Uuid
+  updatedById       String?           @db.Uuid
+
+  @@index([customerId])
+  @@index([createdAt])
+  @@index([quotationDate])
+  @@index([status])
+  @@index([createdById])
+  @@index([rootId])
+  @@map("quotations")
+}
+
+/// Line snapshot: every value is copied at save/issue so later master changes never alter it.
+model QuotationItem {
+  id              String        @id @default(uuid()) @db.Uuid
+  quotationId     String        @db.Uuid
+  quotation       Quotation     @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  lineNo          Int
+  productId       String        @db.Uuid
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productCode     String
+  productName     String
+  description     String
+  packageSize     Decimal       @db.Decimal(12, 3)
+  uom             Uom
+  moq             Decimal       @db.Decimal(12, 3)
+  quantity        Decimal       @db.Decimal(12, 3)
+  listPrice       Decimal       @db.Decimal(14, 2)
+  unitPrice       Decimal       @db.Decimal(14, 2)
+  discountPercent Decimal       @db.Decimal(5, 2)
+  discountAmount  Decimal       @db.Decimal(14, 2)
+  landingPrice    Decimal       @db.Decimal(14, 2)
+  taxableAmount   Decimal       @db.Decimal(14, 2)
+  gstRate         Decimal       @db.Decimal(5, 2)
+  gstAmount       Decimal       @db.Decimal(14, 2)
+  freightAmount   Decimal       @db.Decimal(14, 2)
+  lineTotal       Decimal       @db.Decimal(14, 2)
+  priceVersionId  String?       @db.Uuid
+  priceVersion    ProductPrice? @relation(fields: [priceVersionId], references: [id], onDelete: Restrict)
+  pricingRuleId   String?       @db.Uuid
+  pricingRule     PricingRule?  @relation(fields: [pricingRuleId], references: [id], onDelete: Restrict)
+  priceOverridden Boolean       @default(false)
+  ruleSnapshot    Json
+
+  @@unique([quotationId, lineNo])
+  @@index([productId])
+  @@map("quotation_items")
+}
+
+/// One row per numbering period; incremented with a row-locking upsert inside the issue transaction.
+model QuotationSequence {
+  seqKey     String   @id
+  lastNumber Int
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@map("quotation_sequences")
+}
+
+/// Sequence used to generate customer codes.
+model CodeCounter {
+  name       String @id
+  lastNumber Int
+
+  @@map("code_counters")
+}

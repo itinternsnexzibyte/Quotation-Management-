@@ -1,0 +1,635 @@
+'use client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AlertTriangle, Eye, FileCheck2, Lock, MonitorSmartphone, Plus, Save, Trash2, X } from 'lucide-react';
+import { Alert, ApiError, Badge, Button, Card, ConfirmDialog, Dialog, Field, Input, Select, Skeleton, Textarea, errorMessage, formatMoney, formatQty, post, put, todayIso, useToast } from '@nexzi/ui';
+import { isPhoneViewport, useCatalog, useCustomerOptions, useQuotationPermissions } from '@/lib/hooks';
+import type { CalcLine, CatalogProduct, PreviewResult, QuotationDetail } from '@/lib/types';
+import { DocumentFrame } from './document-frame';
+
+interface Row {
+  key: string;
+  productId: string;
+  quantity: string;
+  /** Only sent when the user may override pricing and changed the value. */
+  unitPrice?: string;
+  discountPercent?: string;
+}
+
+interface FormState {
+  customerId: string;
+  contactId: string;
+  templateId: string;
+  subject: string;
+  reference: string;
+  customerInquiry: string;
+  quotationDate: string;
+  deliveryTerms: string;
+  paymentTerms: string;
+  priceValidityDays: string;
+  additionalNotes: string;
+  rows: Row[];
+}
+
+const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random()));
+const emptyRow = (): Row => ({ key: newKey(), productId: '', quantity: '' });
+
+function fromDetail(q: QuotationDetail): FormState {
+  return {
+    customerId: q.customerId,
+    contactId: q.contactId ?? '',
+    templateId: q.templateId,
+    subject: q.subject,
+    reference: q.reference ?? '',
+    customerInquiry: q.customerInquiry ?? '',
+    quotationDate: q.quotationDate,
+    deliveryTerms: q.deliveryTerms ?? '',
+    paymentTerms: q.paymentTerms ?? '',
+    priceValidityDays: q.priceValidityDays ? String(q.priceValidityDays) : '',
+    additionalNotes: q.additionalNotes ?? '',
+    rows: q.items.length
+      ? q.items.map((i) => ({ key: i.id, productId: i.productId, quantity: formatQty(i.quantity), ...(i.priceOverridden ? { unitPrice: i.unitPrice, discountPercent: i.discountPercent } : {}) }))
+      : [emptyRow()],
+  };
+}
+
+const QTY_RE = /^\d+(\.\d{1,3})?$/;
+
+/**
+ * Create / edit a draft. Every figure shown comes from the server's calculation; the browser
+ * never computes or sends totals. Approved prices are read-only unless the user may override them.
+ */
+export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const reduce = useReducedMotion();
+  const perms = useQuotationPermissions();
+  const customers = useCustomerOptions();
+  const [form, setForm] = useState<FormState>(() =>
+    existing
+      ? fromDetail(existing)
+      : { customerId: '', contactId: '', templateId: '', subject: '', reference: '', customerInquiry: '', quotationDate: todayIso(), deliveryTerms: '', paymentTerms: '', priceValidityDays: '', additionalNotes: '', rows: [emptyRow()] },
+  );
+  const catalog = useCatalog(form.templateId || undefined);
+  const [draftId, setDraftId] = useState<string | null>(existing?.id ?? null);
+  const requestId = useRef(newKey());
+  const [dirty, setDirty] = useState(false);
+  const [calc, setCalc] = useState<PreviewResult | null>(null);
+  const [calcError, setCalcError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [calculating, setCalculating] = useState(false);
+  const [busy, setBusy] = useState<null | 'save' | 'issue' | 'preview'>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [confirmIssue, setConfirmIssue] = useState(false);
+  const [phone, setPhone] = useState(false);
+
+  useEffect(() => {
+    const check = () => setPhone(isPhoneViewport());
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
+  // Default to the first template once the catalogue loads.
+  useEffect(() => {
+    if (!form.templateId && catalog.data?.templates.length) setForm((f) => ({ ...f, templateId: catalog.data!.templates[0].id }));
+  }, [catalog.data, form.templateId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const canEditTerms = perms.data?.canEditTerms ?? false;
+  const canOverride = perms.data?.canOverridePrice ?? false;
+  const customer = customers.data?.find((c) => c.id === form.customerId);
+  const products = useMemo(() => new Map((catalog.data?.products ?? []).map((p) => [p.id, p])), [catalog.data]);
+
+  const update = (patch: Partial<FormState>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setDirty(true);
+  };
+  const updateRow = (key: string, patch: Partial<Row>) => {
+    setForm((f) => ({ ...f, rows: f.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) }));
+    setDirty(true);
+  };
+
+  const chooseCustomer = (id: string) => {
+    const c = customers.data?.find((x) => x.id === id);
+    const primary = c?.contacts.find((x) => x.isPrimary) ?? c?.contacts[0];
+    update({ customerId: id, contactId: primary?.id ?? '', paymentTerms: c?.defaultPaymentTerms ?? '', deliveryTerms: c?.defaultDeliveryTerms ?? '' });
+  };
+
+  const payload = useCallback(
+    (f: FormState, forCalc = false) => {
+      const rows = f.rows.filter((r) => r.productId && (forCalc ? QTY_RE.test(r.quantity) && Number(r.quantity) > 0 : true));
+      return {
+        customerId: f.customerId,
+        contactId: f.contactId || null,
+        templateId: f.templateId,
+        subject: f.subject.trim() || (forCalc ? 'Preview' : ''),
+        reference: f.reference || null,
+        customerInquiry: f.customerInquiry || null,
+        quotationDate: f.quotationDate,
+        // Terms are sent only when the user may edit them; otherwise the server applies the defaults.
+        ...(canEditTerms ? { deliveryTerms: f.deliveryTerms || null, paymentTerms: f.paymentTerms || null, priceValidityDays: f.priceValidityDays ? Number(f.priceValidityDays) : null } : {}),
+        additionalNotes: f.additionalNotes || null,
+        items: rows.map((r) => ({
+          productId: r.productId,
+          quantity: r.quantity,
+          ...(canOverride && r.unitPrice !== undefined && r.unitPrice !== '' ? { unitPrice: r.unitPrice } : {}),
+          ...(canOverride && r.discountPercent !== undefined && r.discountPercent !== '' ? { discountPercent: r.discountPercent } : {}),
+        })),
+      };
+    },
+    [canEditTerms, canOverride],
+  );
+
+  // Live server-side calculation, debounced.
+  const calcSeq = useRef(0);
+  useEffect(() => {
+    if (!form.customerId || !form.templateId || !perms.data || phone) return;
+    const seq = ++calcSeq.current;
+    const t = setTimeout(async () => {
+      setCalculating(true);
+      try {
+        const res = await post<PreviewResult>('/quotations/preview', { ...payload(form, true), includeDocument: false });
+        if (seq !== calcSeq.current) return;
+        setCalc(res);
+        setCalcError(null);
+        setFieldErrors({});
+      } catch (e) {
+        if (seq !== calcSeq.current) return;
+        setCalcError(errorMessage(e));
+        setFieldErrors(e instanceof ApiError ? e.fieldMap() : {});
+      } finally {
+        if (seq === calcSeq.current) setCalculating(false);
+      }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [form, payload, perms.data, phone]);
+
+  // Map calculated lines back to the visible rows (only rows that were sent are calculated).
+  const calcByKey = useMemo(() => {
+    const map = new Map<string, CalcLine>();
+    if (!calc) return map;
+    const sent = form.rows.filter((r) => r.productId && QTY_RE.test(r.quantity) && Number(r.quantity) > 0);
+    sent.forEach((r, i) => {
+      const line = calc.calculation.lines[i];
+      if (line && line.productId === r.productId) map.set(r.key, line);
+    });
+    return map;
+  }, [calc, form.rows]);
+
+  const rowError = (key: string, field: string) => {
+    const sent = form.rows.filter((r) => r.productId && QTY_RE.test(r.quantity) && Number(r.quantity) > 0);
+    const i = sent.findIndex((r) => r.key === key);
+    return i >= 0 ? fieldErrors[`items.${i}.${field}`] : undefined;
+  };
+
+  const localErrors = (): string | null => {
+    if (!form.customerId) return 'Choose a customer.';
+    if (!form.templateId) return 'Choose a template.';
+    if (!form.subject.trim()) return 'Enter the subject.';
+    for (const [i, r] of form.rows.entries()) {
+      if (!r.productId && !r.quantity) continue;
+      if (!r.productId) return `Line ${i + 1}: choose a product.`;
+      if (!QTY_RE.test(r.quantity) || Number(r.quantity) <= 0) return `Line ${i + 1}: enter a quantity greater than zero (up to 3 decimals).`;
+      const p = products.get(r.productId);
+      if (p && Number(r.quantity) < Number(p.moq)) return `Line ${i + 1}: below the minimum order quantity of ${formatQty(p.moq)}.`;
+    }
+    return null;
+  };
+
+  const saveDraft = async (navigate = true): Promise<string | null> => {
+    const problem = localErrors();
+    if (problem) {
+      toast.error(problem);
+      return null;
+    }
+    const body = { ...payload(form), items: payload(form).items.filter((i) => i.productId) };
+    try {
+      const saved = draftId ? await put<QuotationDetail>(`/quotations/${draftId}`, body) : await post<QuotationDetail>('/quotations', { ...body, clientRequestId: requestId.current });
+      setDraftId(saved.id);
+      setDirty(false);
+      void qc.invalidateQueries({ queryKey: ['quotations'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      if (!draftId && navigate) router.replace(`/quotations/${saved.id}/edit`, { scroll: false });
+      return saved.id;
+    } catch (e) {
+      setFieldErrors(e instanceof ApiError ? e.fieldMap() : {});
+      toast.error(errorMessage(e));
+      return null;
+    }
+  };
+
+  const onSave = async () => {
+    setBusy('save');
+    const id = await saveDraft();
+    setBusy(null);
+    if (id) toast.success('Draft saved.');
+  };
+
+  const onPreview = async () => {
+    const problem = localErrors();
+    if (problem) return toast.error(problem);
+    setBusy('preview');
+    try {
+      const res = await post<PreviewResult>('/quotations/preview', { ...payload(form), includeDocument: true });
+      setPreviewHtml(res.html ?? null);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onIssue = async () => {
+    setConfirmIssue(false);
+    setBusy('issue');
+    try {
+      const id = await saveDraft(false);
+      if (!id) return;
+      const issued = await post<QuotationDetail>(`/quotations/${id}/issue`);
+      void qc.invalidateQueries();
+      if (issued.pdfError) toast.error(`Issued as ${issued.quotationNumber}, but the PDF could not be generated yet: ${issued.pdfError}`);
+      else toast.success(`Quotation ${issued.quotationNumber} issued.`);
+      router.push(`/quotations/${id}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (phone) {
+    return (
+      <Card>
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          <MonitorSmartphone className="h-10 w-10 text-secondary" aria-hidden />
+          <h2 className="text-lg font-semibold text-ink">Please use a desktop or tablet</h2>
+          <p className="max-w-md text-sm text-muted">Creating quotations and working with pricing is not available on phones. You can still view and download issued quotations here.</p>
+        </div>
+      </Card>
+    );
+  }
+
+  const totals = calc?.calculation.totals;
+  const quotable = (catalog.data?.products ?? []).filter((p) => p.quotable);
+  const usedIds = new Set(form.rows.map((r) => r.productId));
+  const provisional = calc ? !calc.templateApproved || !calc.calculation.rulesApproved : false;
+
+  return (
+    <div className="space-y-6">
+      {existing?.revisionOf && (
+        <Alert tone="info" title={`Revision ${existing.revisionNo} of ${existing.revisionOf.quotationNumber}`}>
+          The original stays issued until this revision is issued; then it becomes “Superseded”. Approved prices are applied again when you issue.
+        </Alert>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card title="Customer" className="xl:col-span-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Customer" htmlFor="customerId" required error={fieldErrors.customerId}>
+              {customers.isLoading ? (
+                <Skeleton className="h-10" />
+              ) : (
+                <Select id="customerId" value={form.customerId} onChange={(e) => chooseCustomer(e.target.value)} invalid={Boolean(fieldErrors.customerId)}>
+                  <option value="">Select a customer…</option>
+                  {customers.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.companyName} ({c.customerCode})
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Contact person" htmlFor="contactId" error={fieldErrors.contactId}>
+              <Select id="contactId" value={form.contactId} onChange={(e) => update({ contactId: e.target.value })} disabled={!customer}>
+                <option value="">{customer ? 'No contact person' : 'Choose a customer first'}</option>
+                {customer?.contacts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.designation ? ` — ${c.designation}` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {customer && (
+              <div className="rounded-lg border border-line bg-surface p-3 text-sm md:col-span-2">
+                <div className="font-medium text-ink">{customer.companyName}</div>
+                <div className="text-muted">{[customer.addressLine1, customer.addressLine2, [customer.city, customer.state].filter(Boolean).join(', '), customer.pincode].filter(Boolean).join(' · ')}</div>
+                <div className="mt-1 text-xs text-muted">GSTIN: {customer.gstin ?? '—'}</div>
+              </div>
+            )}
+          </div>
+        </Card>
+
+        <Card title="Quotation">
+          <div className="grid gap-4">
+            <Field label="Template" htmlFor="templateId" required error={fieldErrors.templateId}>
+              <Select id="templateId" value={form.templateId} onChange={(e) => update({ templateId: e.target.value })}>
+                {catalog.data?.templates.map((t) => (
+                  <option key={t.id} value={t.id} disabled={!t.published}>
+                    {t.name}
+                    {!t.published ? ' (no published version)' : t.published.clientApproved ? '' : ' — provisional layout'}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Quotation date" htmlFor="quotationDate" required error={fieldErrors.quotationDate}>
+              <Input id="quotationDate" type="date" value={form.quotationDate} onChange={(e) => update({ quotationDate: e.target.value })} />
+            </Field>
+            <Field label="Quotation number" locked="Assigned automatically when the quotation is issued">
+              <Input value={existing?.quotationNumber ?? 'Assigned on issue'} disabled readOnly />
+            </Field>
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Details">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Subject" htmlFor="subject" required error={fieldErrors.subject} className="md:col-span-2">
+            <Input id="subject" value={form.subject} maxLength={300} onChange={(e) => update({ subject: e.target.value })} placeholder="e.g. Quotation for supply of industrial lubricants" invalid={Boolean(fieldErrors.subject)} />
+          </Field>
+          <Field label="Reference" htmlFor="reference" error={fieldErrors.reference}>
+            <Input id="reference" value={form.reference} maxLength={300} onChange={(e) => update({ reference: e.target.value })} placeholder="Customer enquiry / reference number" />
+          </Field>
+          <Field label="Customer inquiry" htmlFor="customerInquiry" error={fieldErrors.customerInquiry}>
+            <Textarea id="customerInquiry" rows={2} value={form.customerInquiry} maxLength={4000} onChange={(e) => update({ customerInquiry: e.target.value })} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card
+        title="Products"
+        actions={
+          <span className="flex items-center gap-2 text-xs text-muted">
+            {calculating && <span className="fx-live-dot inline-block h-2 w-2 rounded-full bg-secondary" aria-hidden />}
+            {calculating ? 'Calculating on the server…' : 'Prices and taxes are calculated on the server'}
+          </span>
+        }
+        padded={false}
+      >
+        {catalog.isLoading ? (
+          <div className="p-5">
+            <Skeleton className="h-24" />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[980px] text-sm">
+              <caption className="sr-only">Quotation lines</caption>
+              <thead className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="w-10 px-4 py-2.5">#</th>
+                  <th className="px-2 py-2.5">Product</th>
+                  <th className="px-2 py-2.5">Pack / UOM</th>
+                  <th className="w-28 px-2 py-2.5">Quantity</th>
+                  <th className="w-32 px-2 py-2.5 text-right">Unit price</th>
+                  <th className="w-24 px-2 py-2.5 text-right">Disc. %</th>
+                  <th className="px-2 py-2.5 text-right">Taxable</th>
+                  <th className="px-2 py-2.5 text-right">GST</th>
+                  <th className="px-2 py-2.5 text-right">Line total</th>
+                  <th className="w-10 px-2 py-2.5">
+                    <span className="sr-only">Remove</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <AnimatePresence initial={false}>
+                  {form.rows.map((r, i) => {
+                    const p = products.get(r.productId);
+                    const line = calcByKey.get(r.key);
+                    const qtyErr = rowError(r.key, 'quantity');
+                    const prodErr = rowError(r.key, 'productId');
+                    const priceErr = rowError(r.key, 'unitPrice') ?? rowError(r.key, 'discountPercent') ?? rowError(r.key, 'listPrice');
+                    const belowMoq = p && r.quantity && QTY_RE.test(r.quantity) && Number(r.quantity) < Number(p.moq);
+                    return (
+                      <motion.tr
+                        key={r.key}
+                        layout={!reduce}
+                        initial={reduce ? false : { opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduce ? { opacity: 0 } : { opacity: 0, x: -12 }}
+                        transition={{ duration: 0.18 }}
+                        className="border-b border-line align-top last:border-0"
+                      >
+                        <td className="px-4 py-3 text-muted">{i + 1}</td>
+                        <td className="px-2 py-2">
+                          <Select aria-label={`Line ${i + 1} product`} value={r.productId} invalid={Boolean(prodErr)} onChange={(e) => updateRow(r.key, { productId: e.target.value, unitPrice: undefined, discountPercent: undefined })}>
+                            <option value="">Select a product…</option>
+                            {quotable.map((x) => (
+                              <option key={x.id} value={x.id} disabled={usedIds.has(x.id) && x.id !== r.productId}>
+                                {x.name} ({x.productCode})
+                              </option>
+                            ))}
+                            {p && !p.quotable && <option value={p.id}>{p.name} — not quotable</option>}
+                          </Select>
+                          {p && <p className="mt-1 line-clamp-2 max-w-[340px] text-xs text-muted">{p.description}</p>}
+                          {prodErr && <p className="mt-1 text-xs text-danger">{prodErr}</p>}
+                          {p && !p.quotable && <NotQuotable p={p} />}
+                        </td>
+                        <td className="px-2 py-3 text-muted">
+                          {p ? (
+                            <>
+                              {formatQty(p.packageSize)} {p.uom === 'LITRE' ? 'L' : 'kg'}
+                              <span className="block text-xs">MOQ {formatQty(p.moq)}</span>
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-2 py-2">
+                          <Input
+                            aria-label={`Line ${i + 1} quantity`}
+                            inputMode="decimal"
+                            value={r.quantity}
+                            invalid={Boolean(qtyErr || belowMoq)}
+                            onChange={(e) => updateRow(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })}
+                            placeholder={p ? formatQty(p.moq) : '0'}
+                            className="text-right"
+                          />
+                          {(qtyErr || belowMoq) && <p className="mt-1 text-xs text-danger">{qtyErr ?? `Minimum ${formatQty(p!.moq)}`}</p>}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {canOverride && p?.price ? (
+                            <Input aria-label={`Line ${i + 1} unit price`} inputMode="decimal" value={r.unitPrice ?? p.price.unitPrice} onChange={(e) => updateRow(r.key, { unitPrice: e.target.value.replace(/[^\d.]/g, '') })} className="text-right" />
+                          ) : (
+                            <LockedValue value={p?.price ? `₹${formatMoney(p.price.unitPrice)}` : '—'} />
+                          )}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {canOverride && p?.price && p.rule?.discountAllowed ? (
+                            <Input aria-label={`Line ${i + 1} discount percent`} inputMode="decimal" value={r.discountPercent ?? p.price.discountPercent} onChange={(e) => updateRow(r.key, { discountPercent: e.target.value.replace(/[^\d.]/g, '') })} className="text-right" />
+                          ) : (
+                            <LockedValue value={p?.price ? `${formatQty(p.price.discountPercent)}%` : '—'} />
+                          )}
+                          {priceErr && <p className="mt-1 text-left text-xs text-danger">{priceErr}</p>}
+                          {line?.priceOverridden && <Badge tone="warning" className="mt-1">Overridden</Badge>}
+                        </td>
+                        <td className="px-2 py-3 text-right tabular-nums">{line ? `₹${formatMoney(line.taxableAmount)}` : '—'}</td>
+                        <td className="px-2 py-3 text-right tabular-nums">
+                          {line ? (
+                            <>
+                              ₹{formatMoney(line.gstAmount)}
+                              <span className="block text-xs text-muted">{formatQty(line.gstRate)}%</span>
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-2 py-3 text-right font-medium tabular-nums text-ink">{line ? `₹${formatMoney(line.lineTotal)}` : '—'}</td>
+                        <td className="px-2 py-2">
+                          <button
+                            type="button"
+                            aria-label={`Remove line ${i + 1}`}
+                            onClick={() => update({ rows: form.rows.length > 1 ? form.rows.filter((x) => x.key !== r.key) : [emptyRow()] })}
+                            className="fx-btn flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-danger-bg hover:text-danger"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </motion.tr>
+                    );
+                  })}
+                </AnimatePresence>
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+          <Button variant="subtle" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => update({ rows: [...form.rows, emptyRow()] })} disabled={form.rows.length >= 50}>
+            Add product
+          </Button>
+          {!canOverride && (
+            <span className="flex items-center gap-1.5 text-xs text-muted">
+              <Lock className="h-3.5 w-3.5" aria-hidden /> Approved prices and discounts are applied automatically and cannot be changed here.
+            </span>
+          )}
+        </div>
+        {calcError && !Object.keys(fieldErrors).some((k) => k.startsWith('items.')) && (
+          <div className="px-5 pb-4">
+            <Alert tone="warning">{calcError}</Alert>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card title="Terms" className="xl:col-span-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Delivery terms" htmlFor="deliveryTerms" locked={canEditTerms ? undefined : 'Customer default — you are not permitted to change terms'} error={fieldErrors.deliveryTerms}>
+              <Textarea id="deliveryTerms" rows={2} value={form.deliveryTerms} disabled={!canEditTerms} onChange={(e) => update({ deliveryTerms: e.target.value })} />
+            </Field>
+            <Field label="Payment terms" htmlFor="paymentTerms" locked={canEditTerms ? undefined : 'Customer default — you are not permitted to change terms'} error={fieldErrors.paymentTerms}>
+              <Textarea id="paymentTerms" rows={2} value={form.paymentTerms} disabled={!canEditTerms} onChange={(e) => update({ paymentTerms: e.target.value })} />
+            </Field>
+            <Field label="Price validity (days)" htmlFor="priceValidityDays" hint="Leave empty when the validity is stated in the template wording." error={fieldErrors.priceValidityDays}>
+              <Input id="priceValidityDays" inputMode="numeric" value={form.priceValidityDays} disabled={!canEditTerms} onChange={(e) => update({ priceValidityDays: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+            </Field>
+            <Field label="Additional notes" htmlFor="additionalNotes" error={fieldErrors.additionalNotes}>
+              <Textarea id="additionalNotes" rows={2} value={form.additionalNotes} maxLength={2000} onChange={(e) => update({ additionalNotes: e.target.value })} />
+            </Field>
+          </div>
+        </Card>
+
+        <Card title="Summary">
+          {!totals ? (
+            <p className="text-sm text-muted">Choose a customer and add products to see the server-calculated totals.</p>
+          ) : (
+            <dl className="space-y-2 text-sm">
+              <SummaryRow label="Subtotal" value={totals.subtotal} />
+              {Number(totals.discountTotal) > 0 && <SummaryRow label="Discount" value={`-${totals.discountTotal}`} />}
+              <SummaryRow label="Taxable value" value={totals.taxableTotal} />
+              <SummaryRow label="GST" value={totals.gstTotal} />
+              {Number(totals.freightTotal) > 0 && <SummaryRow label="Freight" value={totals.freightTotal} />}
+              {Number(totals.roundOff) !== 0 && <SummaryRow label="Round off" value={totals.roundOff} />}
+              <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+                <dt className="font-medium text-ink">Grand total</dt>
+                <motion.dd key={totals.grandTotal} initial={reduce ? false : { scale: 0.96, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="text-2xl font-semibold tabular-nums text-primary">
+                  ₹{formatMoney(totals.grandTotal)}
+                </motion.dd>
+              </div>
+              {calc!.calculation.freightNotes.map((n) => (
+                <p key={n} className="text-xs text-muted">
+                  Freight: {n === 'INCLUDED' ? 'included in the price' : 'extra at actuals'}
+                </p>
+              ))}
+              {provisional && (
+                <p className="flex items-start gap-1.5 pt-2 text-xs text-warning">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                  Calculation rules or template layout are not yet confirmed by the client; the document will be marked provisional.
+                </p>
+              )}
+            </dl>
+          )}
+        </Card>
+      </div>
+
+      <div className="no-print sticky bottom-0 z-20 -mx-4 border-t border-line bg-white/90 backdrop-blur sm:-mx-6 lg:-mx-8">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
+          {dirty && <span className="mr-auto text-xs text-muted">Unsaved changes</span>}
+          <Button variant="ghost" icon={<X className="h-4 w-4" />} onClick={() => router.push(draftId ? `/quotations/${draftId}` : '/quotations')} disabled={busy !== null}>
+            Cancel
+          </Button>
+          <Button variant="secondary" icon={<Eye className="h-4 w-4" />} onClick={() => void onPreview()} loading={busy === 'preview'} disabled={busy !== null && busy !== 'preview'}>
+            Preview
+          </Button>
+          <Button variant="secondary" icon={<Save className="h-4 w-4" />} onClick={() => void onSave()} loading={busy === 'save'} disabled={busy !== null && busy !== 'save'}>
+            Save draft
+          </Button>
+          <Button icon={<FileCheck2 className="h-4 w-4" />} onClick={() => (localErrors() ? toast.error(localErrors()!) : setConfirmIssue(true))} loading={busy === 'issue'} disabled={busy !== null && busy !== 'issue'}>
+            Generate quotation
+          </Button>
+        </div>
+      </div>
+
+      <Dialog open={previewHtml !== null} onClose={() => setPreviewHtml(null)} title="Preview — not yet issued" width="xl">
+        {previewHtml && <DocumentFrame html={previewHtml} title="Quotation preview" />}
+      </Dialog>
+      <ConfirmDialog
+        open={confirmIssue}
+        onClose={() => setConfirmIssue(false)}
+        onConfirm={() => void onIssue()}
+        title="Generate this quotation?"
+        message={
+          <span>
+            The server re-applies today’s approved pricing, assigns the quotation number and stores the PDF. An issued quotation cannot be edited — changes need a revision.
+            {totals && (
+              <span className="mt-2 block font-medium text-ink">
+                {form.rows.filter((r) => r.productId).length} line(s) · Grand total ₹{formatMoney(totals.grandTotal)}
+              </span>
+            )}
+          </span>
+        }
+        confirmLabel="Generate quotation"
+      />
+    </div>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between">
+      <dt className="text-muted">{label}</dt>
+      <dd className="tabular-nums text-ink">₹{formatMoney(value)}</dd>
+    </div>
+  );
+}
+
+function LockedValue({ value }: { value: string }) {
+  return (
+    <span className="inline-flex h-10 items-center justify-end gap-1.5 tabular-nums text-ink" title="Approved value — set by an administrator in Pricing">
+      <Lock className="h-3 w-3 text-muted" aria-hidden />
+      {value}
+    </span>
+  );
+}
+
+function NotQuotable({ p }: { p: CatalogProduct }) {
+  return <p className="mt-1 text-xs text-danger">{!p.price ? 'No approved price is in force today.' : !p.rule ? 'No pricing rule applies to this product.' : 'Not available for quotation.'}</p>;
+}

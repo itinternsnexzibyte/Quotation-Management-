@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+@import '../../../../packages/ui/src/styles/tokens.css';
+@source '../../../../packages/ui/src';
+
+/* The quotation document is shown at A4 proportions inside a sandboxed frame. */
+.doc-frame {
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  border: 0;
+  background: #fff;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
