@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { cn } from '../lib/format';
 import { ApiError, isServerUnavailable, post, waitForServer } from '../lib/api';
 import { Alert, Button, Field, Input } from '../components/primitives';
 import { useToast } from '../components/feedback';
 import { useAuth } from './auth';
+import { AmbientBackground, BrandPanelArt } from '../components/effects';
 
 /** Company logo image files: `light` for the dark brand panel, `dark` for light backgrounds. */
 export interface BrandLogo {
@@ -16,11 +17,10 @@ export interface BrandLogo {
   dark: string;
   alt: string;
 }
-import { AmbientBackground, BrandPanelArt } from '../components/effects';
 
 export type Portal = 'USER' | 'ADMIN';
 
-/** "User / Administrator" segmented switch (kept for apps that offer separate sign-in portals). */
+/** "User / Administrator" segmented switch. */
 export function PortalSwitch({ value, onChange, label, adminDisabled }: { value: Portal; onChange: (p: Portal) => void; label: string; adminDisabled?: boolean }) {
   const options: { id: Portal; title: string; Icon: typeof UserRound }[] = [
     { id: 'USER', title: 'User', Icon: UserRound },
@@ -30,7 +30,10 @@ export function PortalSwitch({ value, onChange, label, adminDisabled }: { value:
     <div role="radiogroup" aria-label={label} className="relative grid grid-cols-2 rounded-xl border border-line bg-surface p-1">
       <span
         aria-hidden
-        className={cn('absolute inset-y-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-[0_2px_10px_-4px_rgb(55_48_163/0.45)] ring-1 ring-secondary/30 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]', value === 'ADMIN' ? 'translate-x-[calc(100%+0px)]' : 'translate-x-0')}
+        className={cn(
+          'absolute inset-y-1 w-[calc(50%-4px)] rounded-lg bg-gradient-to-r from-primary to-cobalt shadow-[0_4px_14px_-4px_rgb(107_18_43/0.6)] ring-1 ring-accent/40 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+          value === 'ADMIN' ? 'translate-x-[calc(100%+0px)]' : 'translate-x-0',
+        )}
         style={{ left: 4 }}
       />
       {options.map(({ id, title, Icon }) => {
@@ -43,9 +46,9 @@ export function PortalSwitch({ value, onChange, label, adminDisabled }: { value:
             aria-checked={value === id}
             disabled={disabled}
             onClick={() => onChange(id)}
-            className={cn('relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors', value === id ? 'text-primary' : 'text-muted hover:text-ink', disabled && 'cursor-not-allowed opacity-50')}
+            className={cn('relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors', value === id ? 'text-[#fffaf5]' : 'text-muted hover:text-primary', disabled && 'cursor-not-allowed opacity-50')}
           >
-            <Icon className={cn('h-4 w-4', value === id ? 'text-accent-ink' : '')} aria-hidden />
+            <Icon className={cn('h-4 w-4', value === id ? 'text-accent' : '')} aria-hidden />
             {title}
           </button>
         );
@@ -54,7 +57,11 @@ export function PortalSwitch({ value, onChange, label, adminDisabled }: { value:
   );
 }
 
-/** Sign-in screen with lockout / expiry messaging. Access is decided by the account's role on the server. */
+/**
+ * Inverted Asymmetric Editorial Sign-in Screen:
+ * Left: Sculpted Alabaster Ivory Card with Champagne Filigree
+ * Right: Deep Velvet Burgundy Atelier Showcase with Guilloché Orbits
+ */
 export function LoginScreen({ appName, tagline, company, logo, brandLogo, features }: { appName: string; tagline: string; company: string; logo: ReactNode; brandLogo?: BrandLogo; features: string[] }) {
   const params = useSearchParams();
   const qc = useQueryClient();
@@ -65,12 +72,13 @@ export function LoginScreen({ appName, tagline, company, logo, brandLogo, featur
   const [busy, setBusy] = useState(false);
   const [waking, setWaking] = useState(false);
   const expired = params.get('expired') === '1';
-  // Wake a sleeping API while the person types, so sign-in is quick.
+
   useEffect(() => {
     const ctl = new AbortController();
     void waitForServer(60_000, ctl.signal);
     return () => ctl.abort();
   }, []);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const fe: typeof errors = {};
@@ -87,7 +95,6 @@ export function LoginScreen({ appName, tagline, company, logo, brandLogo, featur
         res = await signIn();
       } catch (err) {
         if (!isServerUnavailable(err)) throw err;
-        // The server is asleep or restarting: wait for it, then send the sign-in once more.
         setWaking(true);
         const ready = await waitForServer();
         setWaking(false);
@@ -109,57 +116,91 @@ export function LoginScreen({ appName, tagline, company, logo, brandLogo, featur
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-navy p-12 text-white lg:flex">
+      {/* LEFT: Sculpted Ivory Sign-in Studio */}
+      <div className="relative flex flex-col justify-between overflow-hidden bg-canvas px-6 py-10 sm:px-12">
+        <AmbientBackground className="!absolute" />
+
+        <div className="relative z-10 flex items-center justify-between">
+          {brandLogo ? (
+            <img src={brandLogo.dark} alt={brandLogo.alt} width={756} height={210} className="h-10 w-auto" />
+          ) : (
+            <div className="flex items-center gap-2.5">
+              {logo}
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-primary">{company}</span>
+            </div>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-bg px-3 py-1 text-[11px] font-semibold text-accent-ink">
+            <Sparkles className="h-3 w-3" aria-hidden /> Secure Portal
+          </span>
+        </div>
+
+        <div className="relative z-10 my-auto py-8">
+          <form
+            onSubmit={submit}
+            className="fx-enter mx-auto w-full max-w-[410px] overflow-hidden rounded-tl-3xl rounded-br-3xl rounded-tr-lg rounded-bl-lg border border-accent/35 bg-white/90 p-8 shadow-[0_32px_68px_-26px_rgb(107_18_43/0.32)] backdrop-blur-xl sm:p-9"
+            noValidate
+          >
+            <div className="mb-6">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent-ink">{company}</p>
+              <h2 className="font-display mt-1 text-3xl font-semibold tracking-[-0.02em] text-primary">Welcome back</h2>
+              <div className="fx-title-rule mt-2.5" aria-hidden />
+              <p className="mt-2.5 text-sm text-muted">Sign in to {appName}. Your role governs your workspace access.</p>
+            </div>
+            <div className="space-y-4">
+              {expired && <Alert tone="warning">Your session expired. Please sign in again.</Alert>}
+              {waking && <Alert tone="info" title="Starting the server…">It was asleep after a quiet period. This usually takes under a minute — you will be signed in automatically.</Alert>}
+              {formError && <Alert tone="danger">{formError}</Alert>}
+              <Field label="Email address" htmlFor="email" error={errors.email} required>
+                <Input id="email" type="email" autoComplete="username" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} invalid={!!errors.email} autoFocus />
+              </Field>
+              <Field label="Password" htmlFor="password" error={errors.password} required>
+                <Input id="password" type="password" autoComplete="current-password" placeholder="••••••••••" value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!errors.password} />
+              </Field>
+              <Button type="submit" className="mt-2 w-full" loading={busy} icon={<ArrowRight className="h-4 w-4" />}>
+                Enter Workspace
+              </Button>
+            </div>
+            <p className="mt-5 text-center text-xs text-muted">Forgotten your password? Contact your administrator for a reset.</p>
+          </form>
+        </div>
+
+        <p className="relative z-10 text-center text-xs text-muted lg:text-left">
+          © {new Date().getFullYear()} {company} · Controlled Quotation Atelier
+        </p>
+      </div>
+
+      {/* RIGHT: Velvet Burgundy Editorial Showcase */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-navy p-12 text-[#fffaf5] lg:flex xl:p-16">
         <BrandPanelArt />
         <div className="relative z-10 flex items-center gap-3">
           {brandLogo ? (
-            <img src={brandLogo.light} alt={brandLogo.alt} width={756} height={210} className="h-14 w-auto" />
+            <img src={brandLogo.light} alt={brandLogo.alt} width={756} height={210} className="h-12 w-auto opacity-95" />
           ) : (
             <>
               {logo}
-              <span className="text-xs uppercase tracking-[0.18em] text-accent">{company}</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">{company}</span>
             </>
           )}
         </div>
-        <div className="fx-enter relative z-10 max-w-md">
-          <h1 className="text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">{appName}</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-haze">{tagline}</p>
-          <ul className="mt-8 space-y-3 text-sm text-white/85">
+
+        <div className="fx-enter relative z-10 max-w-lg">
+          <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-white/[0.07] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rotate-45 bg-accent" aria-hidden />
+            Bespoke Precision Suite
+          </span>
+          <h1 className="font-display mt-5 text-5xl font-semibold leading-[1.08] tracking-[-0.02em] text-[#fffaf5]">{appName}</h1>
+          <p className="mt-4 text-[15px] leading-relaxed text-haze">{tagline}</p>
+          <ul className="mt-8 space-y-3.5 text-sm text-white/90">
             {features.map((f) => (
               <li key={f} className="flex items-start gap-3">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_rgb(124_131_255/0.9)]" aria-hidden />
-                {f}
+                <span className="mt-1.5 h-2 w-2 shrink-0 rotate-45 rounded-[1px] bg-accent shadow-[0_0_10px_rgb(212_163_89/0.9)]" aria-hidden />
+                <span>{f}</span>
               </li>
             ))}
           </ul>
         </div>
-                      </div>
-      <div className="relative flex items-center justify-center overflow-hidden bg-surface px-6 py-12">
-        <AmbientBackground className="!absolute" />
-        <form onSubmit={submit} className="fx-enter relative z-10 w-full max-w-sm space-y-5 rounded-2xl border border-white bg-white/80 p-8 shadow-[0_30px_60px_-30px_rgb(55_48_163/0.35)] backdrop-blur-xl" noValidate>
-          <div>
-            {brandLogo ? (
-              <img src={brandLogo.dark} alt={brandLogo.alt} width={756} height={210} className="mb-5 h-11 w-auto lg:hidden" />
-            ) : (
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent-ink lg:hidden">{company}</p>
-            )}
-            <h2 className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-ink">Sign in</h2>
-            <p className="mt-1 text-sm text-muted">to {appName}. Your role decides what you can see and do.</p>
-          </div>
-          {expired && <Alert tone="warning">Your session expired. Please sign in again.</Alert>}
-          {waking && <Alert tone="info" title="Starting the server…">It was asleep after a quiet period. This usually takes under a minute — you will be signed in automatically.</Alert>}
-          {formError && <Alert tone="danger">{formError}</Alert>}
-          <Field label="Email" htmlFor="email" error={errors.email} required>
-            <Input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} invalid={!!errors.email} autoFocus />
-          </Field>
-          <Field label="Password" htmlFor="password" error={errors.password} required>
-            <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!errors.password} />
-          </Field>
-          <Button type="submit" className="w-full" loading={busy}>
-            Sign in
-          </Button>
-          <p className="text-center text-xs text-muted">Forgotten your password? Ask an administrator to reset it.</p>
-        </form>
+
+        <div className="relative z-10 h-4" />
       </div>
     </div>
   );
@@ -198,39 +239,43 @@ export function ChangePasswordScreen() {
   };
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="rounded-[var(--radius-card)] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
-        <h1 className="text-xl font-semibold text-primary">Change password</h1>
-        {forced && (
-          <Alert tone="warning" className="mt-4">
-            For security, you must set a new password before continuing.
-          </Alert>
-        )}
-        <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
-          <Field label="Current password" htmlFor="cur" error={errors.currentPassword} required>
-            <Input id="cur" type="password" autoComplete="current-password" value={form.currentPassword} onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} invalid={!!errors.currentPassword} />
-          </Field>
-          <Field label="New password" htmlFor="new" error={errors.newPassword} hint="At least 10 characters, with upper- and lower-case letters and a digit." required>
-            <Input id="new" type="password" autoComplete="new-password" value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} invalid={!!errors.newPassword} />
-          </Field>
-          <Field label="Confirm new password" htmlFor="confirm" error={errors.confirm} required>
-            <Input id="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} invalid={!!errors.confirm} />
-          </Field>
-          <div className="flex justify-between gap-2 pt-2">
-            {forced ? (
-              <Button variant="ghost" onClick={() => void logout()}>
-                Sign out
+    <div className="mx-auto max-w-md py-4">
+      <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
+        <div className="h-[3px] w-full bg-gradient-to-r from-primary via-accent to-secondary" aria-hidden />
+        <div className="p-6">
+          <h1 className="font-display text-2xl font-semibold text-primary">Change password</h1>
+          <div className="fx-title-rule mt-2" aria-hidden />
+          {forced && (
+            <Alert tone="warning" className="mt-4">
+              For security, you must set a new password before continuing.
+            </Alert>
+          )}
+          <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
+            <Field label="Current password" htmlFor="cur" error={errors.currentPassword} required>
+              <Input id="cur" type="password" autoComplete="current-password" value={form.currentPassword} onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} invalid={!!errors.currentPassword} />
+            </Field>
+            <Field label="New password" htmlFor="new" error={errors.newPassword} hint="At least 10 characters, with upper- and lower-case letters and a digit." required>
+              <Input id="new" type="password" autoComplete="new-password" value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} invalid={!!errors.newPassword} />
+            </Field>
+            <Field label="Confirm new password" htmlFor="confirm" error={errors.confirm} required>
+              <Input id="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} invalid={!!errors.confirm} />
+            </Field>
+            <div className="flex justify-between gap-2 pt-2">
+              {forced ? (
+                <Button variant="ghost" onClick={() => void logout()}>
+                  Sign out
+                </Button>
+              ) : (
+                <Link href="/" className="inline-flex h-10 items-center px-2 text-sm font-medium text-cobalt hover:underline">
+                  Cancel
+                </Link>
+              )}
+              <Button type="submit" loading={busy}>
+                Update password
               </Button>
-            ) : (
-              <Link href="/" className="inline-flex h-10 items-center px-2 text-sm text-cobalt hover:underline">
-                Cancel
-              </Link>
-            )}
-            <Button type="submit" loading={busy}>
-              Update password
-            </Button>
-          </div>
-        </form>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -239,10 +284,10 @@ export function ChangePasswordScreen() {
 export function NotFoundScreen() {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
-      <p className="text-5xl font-semibold text-haze">404</p>
-      <h1 className="text-xl font-semibold text-primary">Page not found</h1>
+      <p className="font-display text-6xl font-semibold text-accent">404</p>
+      <h1 className="font-display text-2xl font-semibold text-primary">Page not found</h1>
       <p className="max-w-sm text-sm text-muted">The page you are looking for does not exist or has moved.</p>
-      <Link href="/" className="text-sm font-medium text-cobalt hover:underline">
+      <Link href="/" className="text-sm font-semibold text-cobalt hover:underline">
         Go to dashboard
       </Link>
     </div>
@@ -252,7 +297,7 @@ export function NotFoundScreen() {
 export function ErrorScreen({ reset }: { reset: () => void }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
-      <h1 className="text-xl font-semibold text-primary">Something went wrong</h1>
+      <h1 className="font-display text-2xl font-semibold text-primary">Something went wrong</h1>
       <p className="max-w-sm text-sm text-muted">An unexpected error occurred while showing this page. Your saved data is safe.</p>
       <Button onClick={reset}>Try again</Button>
     </div>

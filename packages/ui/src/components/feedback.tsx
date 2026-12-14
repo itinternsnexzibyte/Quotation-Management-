@@ -24,7 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="no-print pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
+      <div className="no-print pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[370px] max-w-[calc(100vw-2rem)] flex-col gap-2.5" aria-live="polite">
         {items.map((t) => {
           const Icon = t.tone === 'success' ? CheckCircle2 : t.tone === 'error' ? XCircle : Info;
           return (
@@ -32,13 +32,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={t.id}
               role={t.tone === 'error' ? 'alert' : 'status'}
               className={cn(
-                'fx-toast pointer-events-auto flex items-start gap-3 rounded-xl border border-l-4 bg-white/95 px-4 py-3 text-sm shadow-[0_18px_40px_-18px_rgb(11_18_48/0.45)] backdrop-blur',
-                t.tone === 'success' ? 'border-success/30 border-l-success' : t.tone === 'error' ? 'border-danger/30 border-l-danger' : 'border-haze/40 border-l-secondary',
+                'fx-toast pointer-events-auto flex items-start gap-3 rounded-tl-2xl rounded-br-2xl rounded-tr-md rounded-bl-md border border-l-4 bg-white/95 px-4 py-3.5 text-sm shadow-[0_22px_46px_-18px_rgb(33_7_16/0.48)] backdrop-blur-md',
+                t.tone === 'success' ? 'border-success/30 border-l-success' : t.tone === 'error' ? 'border-danger/35 border-l-danger' : 'border-accent/45 border-l-primary',
               )}
             >
-              <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', t.tone === 'success' ? 'text-success' : t.tone === 'error' ? 'text-danger' : 'text-cobalt')} aria-hidden />
-              <p className="flex-1 text-ink">{t.message}</p>
-              <button className="text-muted hover:text-ink" onClick={() => setItems((x) => x.filter((y) => y.id !== t.id))} aria-label="Dismiss notification">
+              <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', t.tone === 'success' ? 'text-success' : t.tone === 'error' ? 'text-danger' : 'text-primary')} aria-hidden />
+              <p className="flex-1 font-medium text-ink">{t.message}</p>
+              <button className="rounded-md p-0.5 text-muted transition-colors hover:bg-mist hover:text-primary" onClick={() => setItems((x) => x.filter((y) => y.id !== t.id))} aria-label="Dismiss notification">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -96,18 +96,25 @@ export function Dialog({ open, onClose, title, children, footer, width = 'md' }:
   if (!open) return null;
   const w = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' }[width];
   return (
-    <div className="fx-overlay no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/40 p-4 pt-[8vh] backdrop-blur-[3px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className={cn('fx-dialog w-full overflow-hidden rounded-2xl border border-line bg-white shadow-[0_32px_64px_-24px_rgb(11_18_48/0.45)]', w)}>
-        <div className="flex items-center justify-between border-b border-line bg-gradient-to-r from-mist/60 to-white px-5 py-3.5">
-          <h2 id={titleId} className="text-base font-semibold text-primary">
+    <div className="fx-overlay no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 pt-[8vh] backdrop-blur-[5px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={cn('fx-dialog w-full overflow-hidden rounded-tl-2xl rounded-br-2xl rounded-tr-lg rounded-bl-lg border border-accent/35 bg-white shadow-[0_36px_72px_-24px_rgb(29_6_14/0.65)]', w)}
+      >
+        <div className="h-[3px] w-full bg-gradient-to-r from-primary via-accent to-secondary" aria-hidden />
+        <div className="flex items-center justify-between border-b border-line bg-gradient-to-r from-mist/70 via-surface/40 to-white px-5 py-4">
+          <h2 id={titleId} className="font-display text-lg font-semibold text-primary">
             {title}
           </h2>
-          <button onClick={onClose} className="rounded p-1 text-muted hover:bg-mist/60 hover:text-ink" aria-label="Close dialog">
+          <button onClick={onClose} className="fx-btn rounded-lg p-1.5 text-muted hover:bg-mist hover:text-primary" aria-label="Close dialog">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line bg-canvas/60 px-5 py-3">{footer}</div>}
+        <div className="px-5 py-5">{children}</div>
+        {footer && <div className="flex justify-end gap-2.5 border-t border-line bg-surface/55 px-5 py-3.5">{footer}</div>}
       </div>
     </div>
   );
