@@ -99,8 +99,10 @@ export function prepareDatabase(logger: Logger): Promise<void> {
         const sampleEmail = 'admin@quotation.local';
         const existingSample = await prisma.user.findFirst({ where: { email: { equals: sampleEmail, mode: 'insensitive' } } });
         if (!existingSample) {
-          await createUser(sampleEmail, 'Ranjay Waghray', 'ADMIN', 'DevAdmin-2026q', false);
+          await createUser(sampleEmail, 'Admin', 'ADMIN', 'DevAdmin-2026q', false);
           logger.info({ email: sampleEmail }, 'Sample Administrator account created');
+        } else if (existingSample.name !== 'Admin') {
+          await prisma.user.update({ where: { id: existingSample.id }, data: { name: 'Admin' } });
         }
       }
 

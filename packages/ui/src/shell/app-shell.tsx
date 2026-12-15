@@ -95,21 +95,20 @@ function UserMenu() {
     .join('')
     .toUpperCase();
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative shrink-0" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="fx-btn flex items-center gap-2.5 rounded-full border border-accent/35 bg-white/[0.07] py-1 pl-1 pr-3 text-[#fffaf5] hover:border-accent/75 hover:bg-white/[0.14]"
+        className="fx-btn flex items-center gap-2 rounded-full border border-accent/35 bg-white/[0.07] p-1 text-[#fffaf5] hover:border-accent/75 hover:bg-white/[0.14] xl:pr-2.5"
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent via-[#b8863d] to-primary text-xs font-bold text-[#fffaf5] ring-2 ring-accent/40">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent via-[#b8863d] to-primary text-xs font-bold text-[#fffaf5] ring-2 ring-accent/40">
           {initials}
         </span>
-        <span className="hidden text-left leading-tight xl:block">
-          <span className="block text-xs font-semibold text-[#fffaf5]">{user.name}</span>
-          <span className="block text-[10px] uppercase tracking-wider text-haze">{user.roleName}</span>
+        <span className="hidden max-w-[90px] truncate text-left text-xs font-semibold text-[#fffaf5] xl:block">
+          {user.name}
         </span>
-        <ChevronDown className={cn('hidden h-3.5 w-3.5 text-accent transition-transform xl:block', open && 'rotate-180')} aria-hidden />
+        <ChevronDown className={cn('hidden h-3.5 w-3.5 shrink-0 text-accent transition-transform xl:block', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
         <div
@@ -155,7 +154,7 @@ function SectionDropdown({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className={cn(
-          'fx-nav-pill flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em]',
+          'fx-nav-pill flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] xl:px-3 xl:text-xs',
           hasActive
             ? 'border border-accent/65 bg-gradient-to-r from-primary to-cobalt text-[#fffaf5] shadow-[0_6px_18px_-8px_rgb(212_163_89/0.6)]'
             : 'border border-transparent text-[#ecd8de] hover:border-white/15 hover:bg-white/[0.08] hover:text-white',
@@ -265,10 +264,10 @@ export function AppShell({ brand, nav, children, banner, notifications = true, t
       <AmbientBackground />
 
       {/* Top Velvet Burgundy Command Deck */}
-      <header className="fx-command-deck no-print sticky top-0 z-30">
-        <div className="mx-auto flex h-[70px] max-w-[1480px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <header className="fx-command-deck no-print sticky top-0 z-30 w-full">
+        <div className="mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6">
           {/* Brand Crest */}
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2.5">
             <button
               className="fx-btn flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.08] text-[#fffaf5] hover:border-accent/60 lg:hidden"
               onClick={() => setMobileOpen((o) => !o)}
@@ -276,14 +275,14 @@ export function AppShell({ brand, nav, children, banner, notifications = true, t
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-            <Link href="/" className="group flex items-center gap-3">
+            <Link href="/" className="group flex shrink-0 items-center gap-2.5">
               {brand.logoImage ? (
-                <img src={brand.logoImage.src} alt={brand.logoImage.alt} title={brand.appName} width={756} height={210} className="h-9 w-auto max-w-[180px] object-contain object-left transition-transform duration-300 group-hover:scale-[1.03]" />
+                <img src={brand.logoImage.src} alt={brand.logoImage.alt} title={brand.appName} width={756} height={210} className="h-8 w-auto max-w-[130px] object-contain object-left transition-transform duration-300 group-hover:scale-[1.03] xl:max-w-[155px]" />
               ) : (
                 <>
                   <span className="shrink-0">{brand.logo}</span>
                   <span className="leading-tight">
-                    <span className="font-display block text-[17px] font-semibold tracking-tight text-[#fffaf5]">{brand.appName}</span>
+                    <span className="font-display block text-[16px] font-semibold tracking-tight text-[#fffaf5]">{brand.appName}</span>
                     <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">{brand.company}</span>
                   </span>
                 </>
@@ -292,7 +291,7 @@ export function AppShell({ brand, nav, children, banner, notifications = true, t
           </div>
 
           {/* Center Pill-Dock Navigation */}
-          <nav aria-label="Main navigation" className="hidden items-center gap-1.5 lg:flex">
+          <nav aria-label="Main navigation" className="hidden min-w-0 items-center gap-1 lg:flex">
             {groups.map((g) => {
               if (!g.section || g.items.length === 1) {
                 const n = g.items[0];
@@ -305,7 +304,7 @@ export function AppShell({ brand, nav, children, banner, notifications = true, t
                     onFocus={() => router.prefetch(n.href)}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'fx-nav-pill flex items-center gap-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.09em]',
+                      'fx-nav-pill flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] xl:px-3 xl:text-xs',
                       active
                         ? 'border border-accent/65 bg-gradient-to-r from-primary to-cobalt text-[#fffaf5] shadow-[0_6px_18px_-8px_rgb(212_163_89/0.6)]'
                         : 'border border-transparent text-[#ecd8de] hover:border-white/15 hover:bg-white/[0.08] hover:text-white',
@@ -321,7 +320,7 @@ export function AppShell({ brand, nav, children, banner, notifications = true, t
           </nav>
 
           {/* Right Utility Cluster */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {topActions}
             <span className="hidden items-center gap-1.5 rounded-full border border-accent/25 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-haze 2xl:inline-flex">
               <Sparkles className="h-3 w-3 text-accent" aria-hidden />

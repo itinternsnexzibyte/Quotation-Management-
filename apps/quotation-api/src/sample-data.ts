@@ -30,14 +30,14 @@ export async function ensureSampleData(logger: Logger): Promise<void> {
   logger.info('Seeding S R ENGINEERS sample data across all modules…');
 
   // 1. Ensure Sample Admin & Sales Engineer accounts with engineer codes & phone numbers
-  const admin = await createUser('admin@quotation.local', 'Ranjay Waghray', 'ADMIN', 'DevAdmin-2026q', false);
+  const admin = await createUser('admin@quotation.local', 'Admin', 'ADMIN', 'DevAdmin-2026q', false);
   await prisma.user.update({
     where: { id: admin.id },
     data: {
-      name: 'Ranjay Waghray',
+      name: 'Admin',
       engineerCode: 'RW',
       phone: '+91-9848071487',
-      designation: 'Director — Sales',
+      designation: 'Administrator',
     },
   });
 

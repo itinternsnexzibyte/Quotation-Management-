@@ -39,20 +39,20 @@ export function TopActions() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fx-btn hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-accent/35 bg-white/[0.07] px-3 text-xs font-medium text-[#f5e5ea] hover:border-accent/75 hover:bg-white/[0.14] hover:text-white md:flex"
+        className="fx-btn hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-accent/35 bg-white/[0.07] px-3 text-xs font-medium text-[#f5e5ea] hover:border-accent/75 hover:bg-white/[0.14] hover:text-white 2xl:flex"
         aria-label="Search quotations, customers and products (Ctrl+K)"
       >
         <Search className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
-        <span className="w-20 text-left xl:w-28">Search…</span>
+        <span className="w-24 text-left">Search…</span>
         <kbd className="shrink-0 whitespace-nowrap rounded border border-accent/35 bg-navy/60 px-1.5 py-0.5 text-[10px] font-semibold text-accent">Ctrl K</kbd>
       </button>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fx-btn flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#f5e5ea] hover:border-accent/60 hover:text-white md:hidden"
-        aria-label="Search"
+        className="fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-[#f5e5ea] hover:border-accent/60 hover:bg-white/[0.14] hover:text-white 2xl:hidden"
+        aria-label="Search (Ctrl+K)"
       >
-        <Search className="h-4.5 w-4.5" aria-hidden />
+        <Search className="h-4 w-4" aria-hidden />
       </button>
       <button
         type="button"
