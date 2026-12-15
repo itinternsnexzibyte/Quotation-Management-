@@ -28,14 +28,27 @@ async function getBrowser(): Promise<Browser> {
     const b = await browserPromise.catch(() => null);
     if (b && b.connected) return b;
   }
-  const executablePath = findBrowser();
+  let executablePath = findBrowser();
+  let args = ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-extensions', '--no-first-run'];
+
+  if (!executablePath) {
+    try {
+      const mod = await import('@sparticuz/chromium');
+      const chromium = mod.default ?? mod;
+      executablePath = await chromium.executablePath();
+      args = [...chromium.args, '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'];
+    } catch {
+      executablePath = null;
+    }
+  }
+
   if (!executablePath) {
     throw new AppError('CONFIGURATION_MISSING', 'PDF generation is not configured on the server (no Chromium/Chrome/Edge found). Set PDF_BROWSER_PATH.');
   }
   browserPromise = puppeteer.launch({
     executablePath,
     headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-extensions', '--no-first-run'],
+    args,
   });
   return browserPromise;
 }
