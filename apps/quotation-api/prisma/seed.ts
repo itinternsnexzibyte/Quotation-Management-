@@ -43,16 +43,16 @@ async function main() {
     create: { key: 'numbering', value: { pattern: '{ENG}{CMP}{YY}{MM}{DD}{SEQ}', sequencePadding: 2, resetPolicy: 'DAILY', companyCode: 'DM', revisionMode: 'SUFFIX', revisionSuffix: '-R{REV}', confirmed: false } },
   });
   const products = [
-    { productCode: 'DEMO-OIL-20', name: 'DEMO Industrial Oil 20 L', description: 'DEMO description — replace with the approved product master text.', packageSize: '20', uom: 'LITRE' as const, moq: '1' },
-    { productCode: 'DEMO-OIL-210', name: 'DEMO Industrial Oil 210 L', description: 'DEMO description — replace with the approved product master text.', packageSize: '210', uom: 'LITRE' as const, moq: '1' },
-    { productCode: 'DEMO-GREASE-18', name: 'DEMO Grease 18 kg', description: 'DEMO description — replace with the approved product master text.', packageSize: '18', uom: 'KG' as const, moq: '2' },
-    { productCode: 'DEMO-COOLANT-5', name: 'DEMO Coolant 5 L', description: 'DEMO description — replace with the approved product master text.', packageSize: '5', uom: 'LITRE' as const, moq: '4' },
+    { productCode: 'DEMO-OIL-20', name: 'DEMO Industrial Oil 20 L', description: 'DEMO description — replace with the approved product master text.', packageSize: 20, uom: 'LITRE' as const, moq: 1 },
+    { productCode: 'DEMO-OIL-210', name: 'DEMO Industrial Oil 210 L', description: 'DEMO description — replace with the approved product master text.', packageSize: 210, uom: 'LITRE' as const, moq: 1 },
+    { productCode: 'DEMO-GREASE-18', name: 'DEMO Grease 18 kg', description: 'DEMO description — replace with the approved product master text.', packageSize: 18, uom: 'KG' as const, moq: 2 },
+    { productCode: 'DEMO-COOLANT-5', name: 'DEMO Coolant 5 L', description: 'DEMO description — replace with the approved product master text.', packageSize: 5, uom: 'LITRE' as const, moq: 4 },
   ];
   const demoPrices = [
-    { listPrice: '9800.00', unitPrice: '9500.00', discountPercent: '0' },
-    { listPrice: '96000.00', unitPrice: '93500.00', discountPercent: '2' },
-    { listPrice: '6400.00', unitPrice: '6200.00', discountPercent: '0' },
-    { listPrice: '1850.00', unitPrice: '1800.00', discountPercent: '0' },
+    { listPrice: 9800, unitPrice: 9500, discountPercent: 0 },
+    { listPrice: 96000, unitPrice: 93500, discountPercent: 2 },
+    { listPrice: 6400, unitPrice: 6200, discountPercent: 0 },
+    { listPrice: 1850, unitPrice: 1800, discountPercent: 0 },
   ];
   for (const [i, p] of products.entries()) {
     await prisma.product.create({
@@ -66,9 +66,9 @@ async function main() {
       basePrice: 'UNIT_PRICE',
       priceBasis: 'PER_PACK',
       discountMode: 'PERCENT',
-      maxDiscountPercent: '10',
+      maxDiscountPercent: 10,
       gstMode: 'EXCLUSIVE',
-      gstRate: '18',
+      gstRate: 18,
       freightMode: 'NOT_APPLICABLE',
       effectiveFrom: new Date(today.getTime() - 30 * 86_400_000),
       notes: 'DEMO only. Configure the client-confirmed GST, discount, freight and rounding rules before UAT.',

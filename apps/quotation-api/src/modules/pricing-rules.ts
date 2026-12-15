@@ -53,11 +53,14 @@ function check(v: Partial<RuleFields>) {
 }
 
 function normalise(v: Partial<RuleFields>) {
+  const rawFreight = v.freightMode === undefined ? v.freightValue : ['FIXED_PER_QUOTATION', 'PER_UNIT', 'PERCENT_OF_TAXABLE'].includes(v.freightMode) ? v.freightValue : null;
   return {
     ...v,
+    ...(v.gstRate !== undefined ? { gstRate: Number(v.gstRate) } : {}),
+    ...(v.maxDiscountPercent !== undefined ? { maxDiscountPercent: v.maxDiscountPercent === null ? null : Number(v.maxDiscountPercent) } : {}),
     productId: v.scope === undefined ? v.productId : v.scope === 'PRODUCT' ? v.productId : null,
     templateId: v.scope === undefined ? v.templateId : v.scope === 'TEMPLATE' ? v.templateId : null,
-    freightValue: v.freightMode === undefined ? v.freightValue : ['FIXED_PER_QUOTATION', 'PER_UNIT', 'PERCENT_OF_TAXABLE'].includes(v.freightMode) ? v.freightValue : null,
+    freightValue: rawFreight === undefined ? undefined : rawFreight === null ? null : Number(rawFreight),
   };
 }
 

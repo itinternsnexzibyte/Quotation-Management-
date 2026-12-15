@@ -198,7 +198,7 @@ export function registerCustomerRoutes(r: ApiRegistry) {
         updatedByName: updatedBy?.name ?? null,
         stats: {
           byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])),
-          openValue: (issuedValue._sum.grandTotal ?? new Prisma.Decimal(0)).toFixed(2),
+          openValue: Number(issuedValue._sum.grandTotal ?? 0).toFixed(2),
           lastIssuedAt: last?.issuedAt ?? null,
         },
       };

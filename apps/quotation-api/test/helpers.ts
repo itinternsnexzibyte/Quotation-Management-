@@ -8,9 +8,23 @@ export const ORIGIN = 'http://localhost:3101';
 export const PASSWORD = 'TestPassw0rd-Strong';
 
 export async function resetDb() {
-  const tables = await prisma.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  // TRUNCATE does not fire the row-level append-only / immutability triggers.
-  await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  await prisma.quotationItem.deleteMany({});
+  await prisma.quotation.deleteMany({});
+  await prisma.pricingRule.deleteMany({});
+  await prisma.productPrice.deleteMany({});
+  await prisma.product.deleteMany({});
+  await prisma.customerContact.deleteMany({});
+  await prisma.customer.deleteMany({});
+  await prisma.templateVersion.deleteMany({});
+  await prisma.quotationTemplate.deleteMany({});
+  await prisma.session.deleteMany({});
+  await prisma.auditLog.deleteMany({});
+  await prisma.setting.deleteMany({});
+  await prisma.quotationSequence.deleteMany({});
+  await prisma.codeCounter.deleteMany({});
+  await prisma.user.deleteMany({});
+  await prisma.rolePermission.deleteMany({});
+  await prisma.role.deleteMany({});
   await ensureRoles();
   await ensureTemplates();
   const admin = await createUser('admin@test.local', 'Test Admin', 'ADMIN', PASSWORD, false);
@@ -48,18 +62,18 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 export async function seedMasters(adminId: string) {
   const oil = await prisma.product.create({
     data: {
-      productCode: 'T-OIL-20', name: 'Test Oil 20 L', description: 'Test oil description', packageSize: '20', uom: 'LITRE', moq: '2', createdById: adminId, updatedById: adminId,
-      prices: { create: { version: 1, listPrice: '1000.00', unitPrice: '900.00', discountPercent: '0', effectiveFrom: daysAgo(10), createdById: adminId } },
+      productCode: 'T-OIL-20', name: 'Test Oil 20 L', description: 'Test oil description', packageSize: 20, uom: 'LITRE', moq: 2, createdById: adminId, updatedById: adminId,
+      prices: { create: { version: 1, listPrice: 1000, unitPrice: 900, discountPercent: 0, effectiveFrom: daysAgo(10), createdById: adminId } },
     },
   });
   const grease = await prisma.product.create({
     data: {
-      productCode: 'T-GRS-18', name: 'Test Grease 18 kg', description: 'Test grease description', packageSize: '18', uom: 'KG', moq: '1', createdById: adminId, updatedById: adminId,
-      prices: { create: { version: 1, listPrice: '500.00', unitPrice: '450.50', discountPercent: '5', effectiveFrom: daysAgo(10), createdById: adminId } },
+      productCode: 'T-GRS-18', name: 'Test Grease 18 kg', description: 'Test grease description', packageSize: 18, uom: 'KG', moq: 1, createdById: adminId, updatedById: adminId,
+      prices: { create: { version: 1, listPrice: 500, unitPrice: 450.5, discountPercent: 5, effectiveFrom: daysAgo(10), createdById: adminId } },
     },
   });
   const rule = await prisma.pricingRule.create({
-    data: { name: 'Test rule', scope: 'GLOBAL', basePrice: 'UNIT_PRICE', priceBasis: 'PER_PACK', discountMode: 'PERCENT', maxDiscountPercent: '10', gstMode: 'EXCLUSIVE', gstRate: '18', freightMode: 'NOT_APPLICABLE', effectiveFrom: daysAgo(10), createdById: adminId },
+    data: { name: 'Test rule', scope: 'GLOBAL', basePrice: 'UNIT_PRICE', priceBasis: 'PER_PACK', discountMode: 'PERCENT', maxDiscountPercent: 10, gstMode: 'EXCLUSIVE', gstRate: 18, freightMode: 'NOT_APPLICABLE', effectiveFrom: daysAgo(10), createdById: adminId },
   });
   const customer = await prisma.customer.create({
     data: {

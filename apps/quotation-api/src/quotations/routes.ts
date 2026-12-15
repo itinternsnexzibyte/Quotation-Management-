@@ -142,7 +142,7 @@ async function loadDetail(id: string) {
   const ids = [q.createdById, q.issuedById, q.cancelledById].filter((x): x is string => Boolean(x));
   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   const who = (uid: string | null) => users.find((u) => u.id === uid) ?? null;
-  return { ...q, createdBy: who(q.createdById), issuedBy: who(q.issuedById), cancelledBy: who(q.cancelledById) };
+  return { ...q, revisedBy: q.revisedBy[0] ?? null, createdBy: who(q.createdById), issuedBy: who(q.issuedById), cancelledBy: who(q.cancelledById) };
 }
 
 function loadDetailRow(id: string) {

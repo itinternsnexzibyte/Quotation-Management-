@@ -169,12 +169,12 @@ describe('idempotency and immutability', () => {
     expect((await send.del(user, `/quotations/${q.id}`)).status).toBe(409);
     // The database itself refuses, even outside the application.
     await expect(prisma.quotation.update({ where: { id: q.id }, data: { subject: 'changed' } })).rejects.toThrow();
-    await expect(prisma.quotationItem.updateMany({ where: { quotationId: q.id }, data: { unitPrice: '1' } })).rejects.toThrow();
+    await expect(prisma.quotationItem.updateMany({ where: { quotationId: q.id }, data: { unitPrice: 1 } })).rejects.toThrow();
     await expect(prisma.auditLog.deleteMany({})).rejects.toThrow();
   });
 
   it('keeps approved price versions immutable in the database', async () => {
-    await expect(prisma.productPrice.updateMany({ where: { productId: m.oil.id }, data: { unitPrice: '1' } })).rejects.toThrow();
+    await expect(prisma.productPrice.updateMany({ where: { productId: m.oil.id }, data: { unitPrice: 1 } })).rejects.toThrow();
   });
 });
 

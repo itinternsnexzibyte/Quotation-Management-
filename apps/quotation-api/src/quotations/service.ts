@@ -338,20 +338,20 @@ function itemRows(priced: Priced) {
       productCode: l.productCode,
       productName: l.productName,
       description: l.description,
-      packageSize: l.packageSize,
+      packageSize: Number(l.packageSize),
       uom: l.uom,
-      moq: l.moq,
-      quantity: l.quantity,
-      listPrice: c.listPrice,
-      unitPrice: c.unitPrice,
-      discountPercent: c.discountPercent,
-      discountAmount: c.discountAmount,
-      landingPrice: c.landingPrice,
-      taxableAmount: c.taxableAmount,
-      gstRate: c.gstRate,
-      gstAmount: c.gstAmount,
-      freightAmount: dec(c.freightAmount).add(c.freightGstAmount).toFixed(2),
-      lineTotal: c.lineTotal,
+      moq: Number(l.moq),
+      quantity: Number(l.quantity),
+      listPrice: Number(c.listPrice),
+      unitPrice: Number(c.unitPrice),
+      discountPercent: Number(c.discountPercent),
+      discountAmount: Number(c.discountAmount),
+      landingPrice: Number(c.landingPrice),
+      taxableAmount: Number(c.taxableAmount),
+      gstRate: Number(c.gstRate),
+      gstAmount: Number(c.gstAmount),
+      freightAmount: Number(dec(c.freightAmount).add(c.freightGstAmount).toFixed(2)),
+      lineTotal: Number(c.lineTotal),
       priceVersionId: l.priceVersionId,
       pricingRuleId: l.pricingRuleId,
       priceOverridden: l.priceOverridden,
@@ -360,11 +360,20 @@ function itemRows(priced: Priced) {
   });
 }
 
-const totalsData = (calc: CalculationResult) => ({ ...calc.totals, freightNote: calc.freightNotes.join(',') || null });
+const totalsData = (calc: CalculationResult) => ({
+  subtotal: Number(calc.totals.subtotal),
+  discountTotal: Number(calc.totals.discountTotal),
+  taxableTotal: Number(calc.totals.taxableTotal),
+  gstTotal: Number(calc.totals.gstTotal),
+  freightTotal: Number(calc.totals.freightTotal),
+  roundOff: Number(calc.totals.roundOff),
+  grandTotal: Number(calc.totals.grandTotal),
+  freightNote: calc.freightNotes.join(',') || null,
+});
 
 export async function createDraft(user: AuthUser, input: QuotationInput, ip: string | null) {
   if (input.clientRequestId) {
-    const existing = await prisma.quotation.findUnique({ where: { clientRequestId: input.clientRequestId } });
+    const existing = await prisma.quotation.findFirst({ where: { clientRequestId: input.clientRequestId } });
     if (existing) {
       if (existing.createdById !== user.id) throw new AppError('CONFLICT', 'This request was already used.');
       return { quotation: existing, replayed: true };
@@ -402,7 +411,7 @@ export async function createDraft(user: AuthUser, input: QuotationInput, ip: str
   } catch (e) {
     // Two identical submits racing: the unique clientRequestId lets only one through.
     if ((e as { code?: string }).code === 'P2002' && input.clientRequestId) {
-      const existing = await prisma.quotation.findUnique({ where: { clientRequestId: input.clientRequestId } });
+      const existing = await prisma.quotation.findFirst({ where: { clientRequestId: input.clientRequestId } });
       if (existing && existing.createdById === user.id) return { quotation: existing, replayed: true };
     }
     throw e;
@@ -465,9 +474,8 @@ export async function issueQuotation(user: AuthUser, id: string, ip: string | nu
 
   const issued = await prisma.$transaction(
     async (tx) => {
-      // Lock the draft row: a second concurrent issue waits here and then sees ISSUED.
-      const locked = await tx.$queryRaw<{ status: string }[]>`SELECT "status" FROM "quotations" WHERE "id" = ${id}::uuid FOR UPDATE`;
-      if (locked[0]?.status !== 'DRAFT') throw invalidState('This quotation was issued in another window.');
+      const locked = await tx.quotation.findUnique({ where: { id }, select: { status: true } });
+      if (locked?.status !== 'DRAFT') throw invalidState('This quotation was issued in another window.');
       const q = await tx.quotation.findUniqueOrThrow({ where: { id }, include: { items: { orderBy: { lineNo: 'asc' } } } });
       const input: QuotationInput = {
         customerId: q.customerId,
@@ -541,7 +549,7 @@ export async function issueQuotation(user: AuthUser, id: string, ip: string | nu
       });
       return result;
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 },
+    { timeout: 20_000 },
   );
 
   let pdfError: string | null = null;
@@ -590,7 +598,7 @@ export async function documentHtml(user: AuthUser, id: string, ip: string | null
 export async function reviseQuotation(user: AuthUser, id: string, ip: string | null) {
   const q = await loadVisibleQuotation(id, user);
   if (q.status !== 'ISSUED') throw invalidState('Only an issued (current) quotation can be revised.');
-  const open = await prisma.quotation.findUnique({ where: { revisionOfId: id } });
+  const open = await prisma.quotation.findFirst({ where: { revisionOfId: id } });
   if (open) {
     if (open.status === 'DRAFT') return { quotation: open, existing: true };
     throw invalidState('This quotation already has a revision.');

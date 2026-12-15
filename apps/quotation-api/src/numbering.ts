@@ -57,26 +57,28 @@ export async function allocateQuotationNumber(tx: Tx, engineerCode: string | nul
     throw new AppError('CONFIGURATION_MISSING', 'The company code for quotation numbers is not set. An administrator can add it in Settings → Numbering.');
   }
   const key = sequenceKey(cfg, engineerCode ?? '', at);
-  const rows = await tx.$queryRaw<{ lastNumber: number }[]>`
-    INSERT INTO "quotation_sequences" ("seqKey", "lastNumber", "updatedAt") VALUES (${key}, 1, now())
-    ON CONFLICT ("seqKey") DO UPDATE SET "lastNumber" = "quotation_sequences"."lastNumber" + 1, "updatedAt" = now()
-    RETURNING "lastNumber"`;
-  const sequence = Number(rows[0].lastNumber);
+  const row = await tx.quotationSequence.upsert({
+    where: { seqKey: key },
+    create: { seqKey: key, lastNumber: 1 },
+    update: { lastNumber: { increment: 1 } },
+  });
+  const sequence = Number(row.lastNumber);
   return { number: formatNumber(cfg, engineerCode ?? '', at, sequence), sequence, key };
 }
 
 /**
- * Next customer code (e.g. CUS00001), generated with the same locked-counter technique. Codes already
+ * Next customer code (e.g. CUS00001), generated with an atomic counter. Codes already
  * taken (for example by imported customers) are skipped, so the generated code is always free.
  */
 export async function allocateCustomerCode(tx: Tx): Promise<string> {
   const d = await getSetting('quotationDefaults', tx);
   for (let attempt = 0; attempt < 10_000; attempt++) {
-    const rows = await tx.$queryRaw<{ lastNumber: number }[]>`
-      INSERT INTO "code_counters" ("name", "lastNumber") VALUES ('customer', 1)
-      ON CONFLICT ("name") DO UPDATE SET "lastNumber" = "code_counters"."lastNumber" + 1
-      RETURNING "lastNumber"`;
-    const code = `${d.customerCodePrefix}${String(Number(rows[0].lastNumber)).padStart(d.customerCodePadding, '0')}`;
+    const row = await tx.codeCounter.upsert({
+      where: { name: 'customer' },
+      create: { name: 'customer', lastNumber: 1 },
+      update: { lastNumber: { increment: 1 } },
+    });
+    const code = `${d.customerCodePrefix}${String(Number(row.lastNumber)).padStart(d.customerCodePadding, '0')}`;
     if (!(await tx.customer.findUnique({ where: { customerCode: code }, select: { id: true } }))) return code;
   }
   throw new AppError('CONFLICT', 'Could not find a free customer code. Check the customer code prefix in Settings.');

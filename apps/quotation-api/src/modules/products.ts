@@ -117,7 +117,9 @@ export function registerProductRoutes(r: ApiRegistry) {
       if (await prisma.product.findUnique({ where: { productCode: body.productCode } })) {
         throw new AppError('CONFLICT', `Product code ${body.productCode} already exists.`, { fields: [{ path: 'productCode', message: 'Already exists.' }] });
       }
-      const created = await prisma.product.create({ data: { ...body, createdById: user.id, updatedById: user.id } });
+      const created = await prisma.product.create({
+        data: { ...body, packageSize: Number(body.packageSize), moq: Number(body.moq), createdById: user.id, updatedById: user.id },
+      });
       await audit.write({ actorId: user.id, action: 'product.created', entity: 'product', entityId: created.id, after: productOut(created), ip });
       return productOut(created);
     },
@@ -157,7 +159,16 @@ export function registerProductRoutes(r: ApiRegistry) {
       if (body.productCode && body.productCode !== before.productCode && (await prisma.product.findUnique({ where: { productCode: body.productCode } }))) {
         throw new AppError('CONFLICT', `Product code ${body.productCode} already exists.`, { fields: [{ path: 'productCode', message: 'Already exists.' }] });
       }
-      const updated = await prisma.product.update({ where: { id: params.id }, data: { ...body, updatedById: user.id } });
+      const { packageSize, moq, ...rest } = body;
+      const updated = await prisma.product.update({
+        where: { id: params.id },
+        data: {
+          ...rest,
+          ...(packageSize !== undefined ? { packageSize: Number(packageSize) } : {}),
+          ...(moq !== undefined ? { moq: Number(moq) } : {}),
+          updatedById: user.id,
+        },
+      });
       const action = body.status && body.status !== before.status ? (body.status === 'ACTIVE' ? 'product.activated' : 'product.deactivated') : 'product.updated';
       await audit.write({ actorId: user.id, action, entity: 'product', entityId: params.id, ...diff(productOut(before), productOut(updated)), ip });
       return productOut(updated);
@@ -197,8 +208,6 @@ export function registerProductRoutes(r: ApiRegistry) {
       const product = await prisma.product.findUnique({ where: { id: params.id } });
       if (!product) throw notFound('Product');
       return prisma.$transaction(async (tx) => {
-        // Serialise price changes per product.
-        await tx.$queryRaw`SELECT "id" FROM "products" WHERE "id" = ${params.id}::uuid FOR UPDATE`;
         const latest = await tx.productPrice.findFirst({ where: { productId: params.id, retiredAt: null }, orderBy: { effectiveFrom: 'desc' } });
         if (latest && body.effectiveFrom <= latest.effectiveFrom) {
           throw new AppError('VALIDATION_ERROR', `The new price must start after ${toIsoDate(latest.effectiveFrom)}, when the latest version starts.`, { fields: [{ path: 'effectiveFrom', message: 'Must be later than the latest version.' }] });
@@ -208,7 +217,7 @@ export function registerProductRoutes(r: ApiRegistry) {
         }
         const max = await tx.productPrice.aggregate({ where: { productId: params.id }, _max: { version: true } });
         const created = await tx.productPrice.create({
-          data: { productId: params.id, version: (max._max.version ?? 0) + 1, listPrice: body.listPrice, unitPrice: body.unitPrice, discountPercent: body.discountPercent, effectiveFrom: body.effectiveFrom, note: body.note ?? null, createdById: user.id },
+          data: { productId: params.id, version: (max._max.version ?? 0) + 1, listPrice: Number(body.listPrice), unitPrice: Number(body.unitPrice), discountPercent: Number(body.discountPercent), effectiveFrom: body.effectiveFrom, note: body.note ?? null, createdById: user.id },
         });
         // Price values go to the protected audit table only, never to application logs.
         await audit.tx(tx, {

@@ -8,8 +8,7 @@ import { todayIst } from '../pricing/resolve';
 import { getAllSettings, getSetting, putSetting, SETTINGS, type SettingKey } from '../settings';
 import { addDays } from '../quotations/service';
 
-const D0 = new Prisma.Decimal(0);
-const money = (v: Prisma.Decimal | null | undefined) => (v ?? D0).toFixed(2);
+const money = (v: number | null | undefined) => Number(v ?? 0).toFixed(2);
 
 // ---------------------------------------------------------------- Dashboard
 
@@ -54,7 +53,7 @@ export function registerDashboardRoutes(r: ApiRegistry) {
           label: d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }),
           created: rows.length,
           issued: issuedRows.length,
-          value: issuedRows.reduce((a, x) => a.add(x.grandTotal), D0).toFixed(2),
+          value: issuedRows.reduce((a, x) => a + Number(x.grandTotal), 0).toFixed(2),
         });
       }
       const [customers, products] = await Promise.all([
@@ -83,7 +82,7 @@ export function registerDashboardRoutes(r: ApiRegistry) {
         statusDistribution: ['DRAFT', 'ISSUED', 'SUPERSEDED', 'CANCELLED'].map((s) => ({ status: s, count: counts[s] ?? 0 })),
         trend: months,
         topCustomers: topCustomers.map((c) => ({ ...customers.find((x) => x.id === c.customerId)!, count: c._count._all, value: money(c._sum.grandTotal) })),
-        topProducts: topProducts.map((p) => ({ ...products.find((x) => x.id === p.productId)!, count: p._count._all, quantity: (p._sum.quantity ?? D0).toString(), value: money(p._sum.taxableAmount) })),
+        topProducts: topProducts.map((p) => ({ ...products.find((x) => x.id === p.productId)!, count: p._count._all, quantity: String(p._sum.quantity ?? 0), value: money(p._sum.taxableAmount) })),
         recentCreated: recentCreated.map((q) => toListItem(q, today)),
         recentUpdated: recentUpdated.map((q) => toListItem(q, today)),
         recentCustomers,
@@ -223,7 +222,7 @@ export function registerReportRoutes(r: ApiRegistry) {
         validUntil: q.validUntil ?? '',
         createdBy: q.createdBy.name,
       }));
-      const issuedTotal = items.filter((q) => q.status === 'ISSUED').reduce((a, q) => a.add(q.grandTotal), D0).toFixed(2);
+      const issuedTotal = items.filter((q) => q.status === 'ISSUED').reduce((a, q) => a + Number(q.grandTotal), 0).toFixed(2);
       const byStatus = items.reduce<Record<string, number>>((a, q) => ({ ...a, [q.status]: (a[q.status] ?? 0) + 1 }), {});
       if (query.format === 'json') return { items, summary: { count: items.length, issuedTotal, byStatus }, truncated: rows.length === 5000 };
       await audit.write({ actorId: user.id, action: 'report.exported', entity: 'report', entityId: 'register', metadata: { format: query.format, count: items.length }, ip });
@@ -269,7 +268,7 @@ export function registerReportRoutes(r: ApiRegistry) {
             issued: issued.reduce((a, g) => a + g._count._all, 0),
             superseded: mine.filter((g) => g.status === 'SUPERSEDED').reduce((a, g) => a + g._count._all, 0),
             cancelled: mine.filter((g) => g.status === 'CANCELLED').reduce((a, g) => a + g._count._all, 0),
-            issuedValue: issued.reduce((a, g) => a.add(g._sum.grandTotal ?? D0), D0).toFixed(2),
+            issuedValue: issued.reduce((a, g) => a + Number(g._sum.grandTotal ?? 0), 0).toFixed(2),
           };
         })
         .sort((a, b) => b.total - a.total);
@@ -296,7 +295,7 @@ export function registerReportRoutes(r: ApiRegistry) {
         rows: groups
           .map((g) => {
             const p = products.find((x) => x.id === g.productId)!;
-            return { ...p, packageSize: p.packageSize.toString(), lines: g._count._all, quantity: (g._sum.quantity ?? D0).toString(), taxableValue: money(g._sum.taxableAmount), totalValue: money(g._sum.lineTotal) };
+            return { ...p, packageSize: p.packageSize.toString(), lines: g._count._all, quantity: String(g._sum.quantity ?? 0), taxableValue: money(g._sum.taxableAmount), totalValue: money(g._sum.lineTotal) };
           })
           .sort((a, b) => Number(b.totalValue) - Number(a.totalValue)),
       };

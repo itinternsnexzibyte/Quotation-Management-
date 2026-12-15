@@ -38,7 +38,7 @@ export function createApp() {
     cookieName: COOKIE_NAME,
     publicApiPrefix: config.PUBLIC_API_PREFIX,
     readiness: async () => {
-      await prisma.$queryRaw`SELECT 1`;
+      await prisma.$runCommandRaw({ ping: 1 });
     },
     loginRateLimit: config.NODE_ENV === 'test' ? { windowMs: 60_000, max: 1000 } : undefined,
     register: (r) => {
