@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { AlertTriangle, Eye, FileCheck2, Lock, MonitorSmartphone, Plus, Save, Trash2, X } from 'lucide-react';
-import { Alert, ApiError, Badge, Button, Card, ConfirmDialog, Dialog, Field, Input, Select, Skeleton, Textarea, errorMessage, formatMoney, formatQty, post, put, todayIso, useToast } from '@nexzi/ui';
+import { AlertTriangle, Eye, FileCheck2, Lock, MonitorSmartphone, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Alert, ApiError, Badge, Button, Card, ConfirmDialog, Dialog, Field, Input, Select, Skeleton, Textarea, errorMessage, formatMoney, formatQty, post, put, todayIso, useAuth, useToast } from '@nexzi/ui';
 import { isPhoneViewport, useCatalog, useCustomerOptions, useQuotationPermissions } from '@/lib/hooks';
 import type { CalcLine, CatalogProduct, PreviewResult, QuotationDetail } from '@/lib/types';
 import { DocumentFrame } from './document-frame';
+import { DEFAULT_TABLE_CONFIG, LiveQuotationPreview, type LivePreviewLine, type TableStyleConfig } from './live-quotation-preview';
 
 interface Row {
   key: string;
@@ -65,6 +66,7 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
+  const { user } = useAuth();
   const reduce = useReducedMotion();
   const perms = useQuotationPermissions();
   const customers = useCustomerOptions();
@@ -73,6 +75,8 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
       ? fromDetail(existing)
       : { customerId: '', contactId: '', templateId: '', subject: '', reference: '', customerInquiry: '', quotationDate: todayIso(), deliveryTerms: '', paymentTerms: '', priceValidityDays: '', additionalNotes: '', rows: [emptyRow()] },
   );
+  const [tableConfig, setTableConfig] = useState<TableStyleConfig>(DEFAULT_TABLE_CONFIG);
+  const [showTableEditor, setShowTableEditor] = useState(true);
   const catalog = useCatalog(form.templateId || undefined);
   const [draftId, setDraftId] = useState<string | null>(existing?.id ?? null);
   const requestId = useRef(newKey());
@@ -281,6 +285,41 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
   const quotable = (catalog.data?.products ?? []).filter((p) => p.quotable);
   const usedIds = new Set(form.rows.map((r) => r.productId));
   const provisional = calc ? !calc.templateApproved || !calc.calculation.rulesApproved : false;
+  const selectedContact = customer?.contacts.find((c) => c.id === form.contactId);
+  const customerAddressLines = customer
+    ? [customer.addressLine1, customer.addressLine2, [customer.city, customer.state].filter(Boolean).join(', '), customer.pincode].filter((v): v is string => Boolean(v && v.trim()))
+    : [];
+
+  const liveLines: LivePreviewLine[] = form.rows
+    .filter((r) => r.productId)
+    .map((r, idx) => {
+      const p = products.get(r.productId);
+      const calcLine = calcByKey.get(r.key);
+      return {
+        lineNo: idx + 1,
+        productCode: p?.productCode ?? '',
+        productName: p?.name ?? '',
+        description: p?.description ?? '',
+        packageSize: p?.packageSize ?? '',
+        uom: p?.uom ?? 'LITRE',
+        quantity: r.quantity,
+        unitPrice: r.unitPrice ?? calcLine?.unitPrice ?? p?.price?.unitPrice ?? '',
+        gstRate: calcLine?.gstRate ?? p?.rule?.gstRate,
+      };
+    });
+
+  const freightSummary = calc?.calculation.freightNotes.length
+    ? calc.calculation.freightNotes.map((n) => (n === 'INCLUDED' ? 'Included in price' : 'Extra at actuals')).join(', ')
+    : totals && Number(totals.freightTotal) > 0
+      ? `₹ ${formatMoney(totals.freightTotal)}`
+      : 'FOC for 5 Barrels or more';
+
+  const updateColumn = (id: TableStyleConfig['columns'][number]['id'], patch: { label?: string; width?: number }) => {
+    setTableConfig((cfg) => ({
+      ...cfg,
+      columns: cfg.columns.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  };
 
   return (
     <div className="space-y-6">
@@ -290,97 +329,185 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
         </Alert>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Card title="Customer" className="xl:col-span-2">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Customer" htmlFor="customerId" required error={fieldErrors.customerId}>
-              {customers.isLoading ? (
-                <Skeleton className="h-10" />
-              ) : (
-                <Select id="customerId" value={form.customerId} onChange={(e) => chooseCustomer(e.target.value)} invalid={Boolean(fieldErrors.customerId)}>
-                  <option value="">Select a customer…</option>
-                  {customers.data?.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.companyName} ({c.customerCode})
-                    </option>
+      {/* Side-by-Side Split Studio: Left = Editor Fields, Right = Instant Live S R ENGINEERS Preview */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+        <div className="min-w-0 space-y-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card title="Customer">
+              <div className="grid gap-4">
+                <Field label="Customer" htmlFor="customerId" required error={fieldErrors.customerId}>
+                  {customers.isLoading ? (
+                    <Skeleton className="h-10" />
+                  ) : (
+                    <Select id="customerId" value={form.customerId} onChange={(e) => chooseCustomer(e.target.value)} invalid={Boolean(fieldErrors.customerId)}>
+                      <option value="">Select a customer…</option>
+                      {customers.data?.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.companyName} ({c.customerCode})
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Field label="Contact person" htmlFor="contactId" error={fieldErrors.contactId}>
+                  <Select id="contactId" value={form.contactId} onChange={(e) => update({ contactId: e.target.value })} disabled={!customer}>
+                    <option value="">{customer ? 'No contact person' : 'Choose a customer first'}</option>
+                    {customer?.contacts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.designation ? ` — ${c.designation}` : ''}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {customer && (
+                  <div className="rounded-lg border border-line bg-surface p-3 text-xs">
+                    <div className="font-semibold text-ink">{customer.companyName}</div>
+                    <div className="text-muted">{customerAddressLines.join(' · ')}</div>
+                    <div className="mt-1 text-muted">GSTIN: {customer.gstin ?? '—'}</div>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            <Card title="Quotation">
+              <div className="grid gap-4">
+                <Field label="Template" htmlFor="templateId" required error={fieldErrors.templateId}>
+                  <Select id="templateId" value={form.templateId} onChange={(e) => update({ templateId: e.target.value })}>
+                    {catalog.data?.templates.map((t) => (
+                      <option key={t.id} value={t.id} disabled={!t.published}>
+                        {t.name}
+                        {!t.published ? ' (no published version)' : t.published.clientApproved ? '' : ' — provisional layout'}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Quotation date" htmlFor="quotationDate" required error={fieldErrors.quotationDate}>
+                  <Input id="quotationDate" type="date" value={form.quotationDate} onChange={(e) => update({ quotationDate: e.target.value })} />
+                </Field>
+                <Field label="Quotation number" locked="Assigned automatically when the quotation is issued">
+                  <Input value={existing?.quotationNumber ?? 'Assigned on issue'} disabled readOnly />
+                </Field>
+              </div>
+            </Card>
+          </div>
+
+          <Card title="Details">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Subject" htmlFor="subject" required error={fieldErrors.subject} className="md:col-span-2">
+                <Input id="subject" value={form.subject} maxLength={300} onChange={(e) => update({ subject: e.target.value })} placeholder="e.g. Quotation for Castrol Lubricants" invalid={Boolean(fieldErrors.subject)} />
+              </Field>
+              <Field label="Reference" htmlFor="reference" error={fieldErrors.reference}>
+                <Input id="reference" value={form.reference} maxLength={300} onChange={(e) => update({ reference: e.target.value })} placeholder="Customer enquiry / reference" />
+              </Field>
+              <Field label="Your Enquiry / Customer inquiry" htmlFor="customerInquiry" error={fieldErrors.customerInquiry}>
+                <Textarea id="customerInquiry" rows={2} value={form.customerInquiry} maxLength={4000} onChange={(e) => update({ customerInquiry: e.target.value })} placeholder="Shown in the 'Your Enquiry' column" />
+              </Field>
+            </div>
+          </Card>
+
+          <Card
+            title="Products"
+            actions={
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="subtle" icon={<SlidersHorizontal className="h-3.5 w-3.5" />} onClick={() => setShowTableEditor((s) => !s)}>
+                  {showTableEditor ? 'Hide table layout' : 'Edit table size & columns'}
+                </Button>
+              </div>
+            }
+            padded={false}
+          >
+            {/* Editable Product Table Size, Column Names, and Column Widths */}
+            {showTableEditor && (
+              <div className="border-b border-line bg-mist/45 px-4 py-3.5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Customize Preview Table Size &amp; Columns</span>
+                  <button
+                    type="button"
+                    onClick={() => setTableConfig(DEFAULT_TABLE_CONFIG)}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-cobalt hover:bg-white hover:text-primary"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Reset
+                  </button>
+                </div>
+                <div className="mb-3 grid gap-3 sm:grid-cols-3">
+                  <label className="block text-xs">
+                    <span className="flex justify-between font-medium text-muted">
+                      <span>Table width</span>
+                      <span className="font-semibold text-primary">{tableConfig.tableWidth}%</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={70}
+                      max={100}
+                      value={tableConfig.tableWidth}
+                      onChange={(e) => setTableConfig((c) => ({ ...c, tableWidth: Number(e.target.value) }))}
+                      className="mt-1 w-full accent-primary"
+                    />
+                  </label>
+                  <label className="block text-xs">
+                    <span className="flex justify-between font-medium text-muted">
+                      <span>Font size</span>
+                      <span className="font-semibold text-primary">{tableConfig.fontSize}px</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={8.5}
+                      max={15}
+                      step={0.5}
+                      value={tableConfig.fontSize}
+                      onChange={(e) => setTableConfig((c) => ({ ...c, fontSize: Number(e.target.value) }))}
+                      className="mt-1 w-full accent-primary"
+                    />
+                  </label>
+                  <label className="block text-xs">
+                    <span className="flex justify-between font-medium text-muted">
+                      <span>Row spacing</span>
+                      <span className="font-semibold text-primary">{tableConfig.cellPadding}px</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={3}
+                      max={14}
+                      value={tableConfig.cellPadding}
+                      onChange={(e) => setTableConfig((c) => ({ ...c, cellPadding: Number(e.target.value) }))}
+                      className="mt-1 w-full accent-primary"
+                    />
+                  </label>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {tableConfig.columns.map((col) => (
+                    <div key={col.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-2 py-1.5">
+                      <input
+                        type="text"
+                        aria-label={`Column name for ${col.id}`}
+                        value={col.label}
+                        onChange={(e) => updateColumn(col.id, { label: e.target.value })}
+                        className="min-w-0 flex-1 bg-transparent text-xs font-medium text-ink focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        aria-label={`Column width percentage for ${col.label}`}
+                        min={4}
+                        max={60}
+                        value={col.width}
+                        onChange={(e) => updateColumn(col.id, { width: Math.max(4, Math.min(60, Number(e.target.value) || 4)) })}
+                        className="w-12 rounded border border-line bg-surface px-1.5 py-0.5 text-right text-xs font-semibold text-primary focus:border-primary focus:outline-none"
+                      />
+                      <span className="text-[10px] font-semibold text-muted">%</span>
+                    </div>
                   ))}
-                </Select>
-              )}
-            </Field>
-            <Field label="Contact person" htmlFor="contactId" error={fieldErrors.contactId}>
-              <Select id="contactId" value={form.contactId} onChange={(e) => update({ contactId: e.target.value })} disabled={!customer}>
-                <option value="">{customer ? 'No contact person' : 'Choose a customer first'}</option>
-                {customer?.contacts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.designation ? ` — ${c.designation}` : ''}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {customer && (
-              <div className="rounded-lg border border-line bg-surface p-3 text-sm md:col-span-2">
-                <div className="font-medium text-ink">{customer.companyName}</div>
-                <div className="text-muted">{[customer.addressLine1, customer.addressLine2, [customer.city, customer.state].filter(Boolean).join(', '), customer.pincode].filter(Boolean).join(' · ')}</div>
-                <div className="mt-1 text-xs text-muted">GSTIN: {customer.gstin ?? '—'}</div>
+                </div>
               </div>
             )}
-          </div>
-        </Card>
 
-        <Card title="Quotation">
-          <div className="grid gap-4">
-            <Field label="Template" htmlFor="templateId" required error={fieldErrors.templateId}>
-              <Select id="templateId" value={form.templateId} onChange={(e) => update({ templateId: e.target.value })}>
-                {catalog.data?.templates.map((t) => (
-                  <option key={t.id} value={t.id} disabled={!t.published}>
-                    {t.name}
-                    {!t.published ? ' (no published version)' : t.published.clientApproved ? '' : ' — provisional layout'}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Quotation date" htmlFor="quotationDate" required error={fieldErrors.quotationDate}>
-              <Input id="quotationDate" type="date" value={form.quotationDate} onChange={(e) => update({ quotationDate: e.target.value })} />
-            </Field>
-            <Field label="Quotation number" locked="Assigned automatically when the quotation is issued">
-              <Input value={existing?.quotationNumber ?? 'Assigned on issue'} disabled readOnly />
-            </Field>
-          </div>
-        </Card>
-      </div>
-
-      <Card title="Details">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Subject" htmlFor="subject" required error={fieldErrors.subject} className="md:col-span-2">
-            <Input id="subject" value={form.subject} maxLength={300} onChange={(e) => update({ subject: e.target.value })} placeholder="e.g. Quotation for supply of industrial lubricants" invalid={Boolean(fieldErrors.subject)} />
-          </Field>
-          <Field label="Reference" htmlFor="reference" error={fieldErrors.reference}>
-            <Input id="reference" value={form.reference} maxLength={300} onChange={(e) => update({ reference: e.target.value })} placeholder="Customer enquiry / reference number" />
-          </Field>
-          <Field label="Customer inquiry" htmlFor="customerInquiry" error={fieldErrors.customerInquiry}>
-            <Textarea id="customerInquiry" rows={2} value={form.customerInquiry} maxLength={4000} onChange={(e) => update({ customerInquiry: e.target.value })} />
-          </Field>
-        </div>
-      </Card>
-
-      <Card
-        title="Products"
-        actions={
-          <span className="flex items-center gap-2 text-xs text-muted">
-            {calculating && <span className="fx-live-dot inline-block h-2 w-2 rounded-full bg-secondary" aria-hidden />}
-            {calculating ? 'Calculating on the server…' : 'Prices and taxes are calculated on the server'}
-          </span>
-        }
-        padded={false}
-      >
-        {catalog.isLoading ? (
-          <div className="p-5">
-            <Skeleton className="h-24" />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
+            {catalog.isLoading ? (
+              <div className="p-5">
+                <Skeleton className="h-24" />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[740px] text-sm">
               <caption className="sr-only">Quotation lines</caption>
               <thead className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-muted">
                 <tr>
@@ -558,6 +685,47 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
             </dl>
           )}
         </Card>
+      </div>
+        </div>
+
+        {/* RIGHT PANE: Sticky Instant Live S R ENGINEERS Preview */}
+        <aside className="min-w-0 lg:sticky lg:top-[128px]">
+          <div className="overflow-hidden rounded-[var(--radius-card)] border border-accent/40 bg-[#efe3e7] shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-[#240712] via-[#4a0d20] to-[#2b0714] px-4 py-2.5 text-[#fffaf5]">
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em]">
+                <span className="fx-live-dot h-2 w-2 rounded-full bg-accent" aria-hidden />
+                Live Preview · S R ENGINEERS
+              </span>
+              <span className="text-[11px] text-haze">
+                {calculating ? 'Syncing pricing…' : 'Updates as you type'}
+              </span>
+            </div>
+            <div className="max-h-[calc(100vh-195px)] overflow-y-auto p-3 sm:p-4">
+              <LiveQuotationPreview
+                quotationNumber={existing?.quotationNumber ?? 'DRAFT'}
+                quotationDate={form.quotationDate}
+                customerName={customer?.companyName ?? ''}
+                customerAddressLines={customerAddressLines}
+                customerGstin={customer?.gstin}
+                contactName={selectedContact?.name}
+                contactDesignation={selectedContact?.designation}
+                subject={form.subject}
+                reference={form.reference}
+                customerInquiry={form.customerInquiry}
+                deliveryTerms={form.deliveryTerms}
+                paymentTerms={form.paymentTerms}
+                priceValidityDays={form.priceValidityDays}
+                additionalNotes={form.additionalNotes}
+                senderName={user?.name ?? 'Admin'}
+                senderPhone={typeof user?.phone === 'string' ? user.phone : null}
+                senderEmail={user?.email}
+                lines={liveLines}
+                freightSummary={freightSummary}
+                tableConfig={tableConfig}
+              />
+            </div>
+          </div>
+        </aside>
       </div>
 
       <div className="no-print sticky bottom-0 z-20 -mx-4 border-t border-line bg-white/90 backdrop-blur sm:-mx-6 lg:-mx-8">
