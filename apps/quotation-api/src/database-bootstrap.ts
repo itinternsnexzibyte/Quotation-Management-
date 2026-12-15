@@ -2,6 +2,7 @@ import { passwordSchema } from '@nexzi/server-core';
 import type { Logger } from 'pino';
 import { createUser, ensureRoles } from './bootstrap';
 import { prisma } from './db';
+import { ensureSampleData } from './sample-data';
 import { DEFAULTS } from './settings';
 import { DEFAULT_TEMPLATES } from './templates/defaults';
 
@@ -98,10 +99,13 @@ export function prepareDatabase(logger: Logger): Promise<void> {
         const sampleEmail = 'admin@quotation.local';
         const existingSample = await prisma.user.findFirst({ where: { email: { equals: sampleEmail, mode: 'insensitive' } } });
         if (!existingSample) {
-          await createUser(sampleEmail, 'Sample Admin', 'ADMIN', 'DevAdmin-2026q', false);
+          await createUser(sampleEmail, 'Ranjay Waghray', 'ADMIN', 'DevAdmin-2026q', false);
           logger.info({ email: sampleEmail }, 'Sample Administrator account created');
         }
       }
+
+      // Populate full S R ENGINEERS sample dataset across all pages when database is empty.
+      await ensureSampleData(logger);
     })();
   }
   return preparation;
