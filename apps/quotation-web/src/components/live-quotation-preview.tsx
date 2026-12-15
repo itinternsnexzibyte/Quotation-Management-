@@ -2,9 +2,10 @@
 import { formatMoney, formatQty } from '@nexzi/ui';
 
 export interface TableColumnConfig {
-  id: 'sno' | 'enquiry' | 'recommendation' | 'hsn' | 'pack' | 'qty' | 'price';
+  id: string;
   label: string;
   width: number; // percentage
+  custom?: boolean;
 }
 
 export interface TableStyleConfig {
@@ -39,6 +40,7 @@ export interface LivePreviewLine {
   quantity: string;
   unitPrice: string;
   gstRate?: string;
+  customValues?: Record<string, string>;
 }
 
 export interface LivePreviewProps {
@@ -232,6 +234,7 @@ export function LiveQuotationPreview({
                       else if (col.id === 'pack') content = line.packageSize ? `${formatQty(line.packageSize)} ${uom}` : '—';
                       else if (col.id === 'qty') content = line.quantity ? `${formatQty(line.quantity)} ${uom}` : '—';
                       else if (col.id === 'price') content = line.unitPrice ? `₹ ${formatMoney(line.unitPrice)}` : '—';
+                      else content = line.customValues?.[col.id]?.trim() || '—';
                       return (
                         <td
                           key={col.id}

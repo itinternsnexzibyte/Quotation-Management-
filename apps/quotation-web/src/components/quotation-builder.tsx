@@ -17,6 +17,7 @@ interface Row {
   /** Only sent when the user may override pricing and changed the value. */
   unitPrice?: string;
   discountPercent?: string;
+  customValues?: Record<string, string>;
 }
 
 interface FormState {
@@ -290,23 +291,22 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
     ? [customer.addressLine1, customer.addressLine2, [customer.city, customer.state].filter(Boolean).join(', '), customer.pincode].filter((v): v is string => Boolean(v && v.trim()))
     : [];
 
-  const liveLines: LivePreviewLine[] = form.rows
-    .filter((r) => r.productId)
-    .map((r, idx) => {
-      const p = products.get(r.productId);
-      const calcLine = calcByKey.get(r.key);
-      return {
-        lineNo: idx + 1,
-        productCode: p?.productCode ?? '',
-        productName: p?.name ?? '',
-        description: p?.description ?? '',
-        packageSize: p?.packageSize ?? '',
-        uom: p?.uom ?? 'LITRE',
-        quantity: r.quantity,
-        unitPrice: r.unitPrice ?? calcLine?.unitPrice ?? p?.price?.unitPrice ?? '',
-        gstRate: calcLine?.gstRate ?? p?.rule?.gstRate,
-      };
-    });
+  const liveLines: LivePreviewLine[] = form.rows.map((r, idx) => {
+    const p = products.get(r.productId);
+    const calcLine = calcByKey.get(r.key);
+    return {
+      lineNo: idx + 1,
+      productCode: p?.productCode ?? '',
+      productName: p?.name ?? '',
+      description: p?.description ?? '',
+      packageSize: p?.packageSize ?? '',
+      uom: p?.uom ?? 'LITRE',
+      quantity: r.quantity,
+      unitPrice: r.unitPrice ?? calcLine?.unitPrice ?? p?.price?.unitPrice ?? '',
+      gstRate: calcLine?.gstRate ?? p?.rule?.gstRate,
+      customValues: r.customValues,
+    };
+  });
 
   const freightSummary = calc?.calculation.freightNotes.length
     ? calc.calculation.freightNotes.map((n) => (n === 'INCLUDED' ? 'Included in price' : 'Extra at actuals')).join(', ')
@@ -314,12 +314,48 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
       ? `₹ ${formatMoney(totals.freightTotal)}`
       : 'FOC for 5 Barrels or more';
 
-  const updateColumn = (id: TableStyleConfig['columns'][number]['id'], patch: { label?: string; width?: number }) => {
+  const updateColumn = (id: string, patch: { label?: string; width?: number }) => {
     setTableConfig((cfg) => ({
       ...cfg,
       columns: cfg.columns.map((c) => (c.id === id ? { ...c, ...patch } : c)),
     }));
   };
+
+  const setRowCount = (nextCount: number) => {
+    const clamped = Math.max(1, Math.min(50, Math.floor(nextCount) || 1));
+    setForm((f) => {
+      if (clamped === f.rows.length) return f;
+      const rows =
+        clamped > f.rows.length
+          ? [...f.rows, ...Array.from({ length: clamped - f.rows.length }, () => emptyRow())]
+          : f.rows.slice(0, clamped);
+      return { ...f, rows };
+    });
+    setDirty(true);
+  };
+
+  const setColumnCount = (nextCount: number) => {
+    const clamped = Math.max(1, Math.min(12, Math.floor(nextCount) || 1));
+    setTableConfig((cfg) => {
+      if (clamped === cfg.columns.length) return cfg;
+      if (clamped < cfg.columns.length) {
+        return { ...cfg, columns: cfg.columns.slice(0, clamped) };
+      }
+      const nextCols = [...cfg.columns];
+      while (nextCols.length < clamped) {
+        const idx = nextCols.length;
+        const def = DEFAULT_TABLE_CONFIG.columns[idx];
+        if (def && !nextCols.some((c) => c.id === def.id)) {
+          nextCols.push({ ...def });
+        } else {
+          nextCols.push({ id: `custom-${idx + 1}`, label: `Column ${idx + 1}`, width: 12, custom: true });
+        }
+      }
+      return { ...cfg, columns: nextCols };
+    });
+  };
+
+  const customColumns = tableConfig.columns.filter((c) => c.custom);
 
   return (
     <div className="space-y-6">
@@ -417,18 +453,84 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
             }
             padded={false}
           >
-            {/* Editable Product Table Size, Column Names, and Column Widths */}
+            {/* Editable Product Table Rows × Columns, Size, Column Names, and Column Widths */}
             {showTableEditor && (
               <div className="border-b border-line bg-mist/45 px-4 py-3.5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Customize Preview Table Size &amp; Columns</span>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Customize Table (Rows × Columns, Size &amp; Headers)</span>
                   <button
                     type="button"
                     onClick={() => setTableConfig(DEFAULT_TABLE_CONFIG)}
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-cobalt hover:bg-white hover:text-primary"
                   >
-                    <RotateCcw className="h-3 w-3" /> Reset
+                    <RotateCcw className="h-3 w-3" /> Reset columns
                   </button>
+                </div>
+
+                {/* Editable Rows × Columns grid stepper */}
+                <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent/35 bg-white px-3 py-2">
+                  <span className="text-xs font-bold uppercase tracking-[0.08em] text-primary">Grid Size</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted">Rows</span>
+                    <button
+                      type="button"
+                      aria-label="Decrease rows"
+                      onClick={() => setRowCount(form.rows.length - 1)}
+                      disabled={form.rows.length <= 1}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-sm font-bold text-primary hover:bg-mist disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      aria-label="Number of rows"
+                      min={1}
+                      max={50}
+                      value={form.rows.length}
+                      onChange={(e) => setRowCount(Number(e.target.value))}
+                      className="h-7 w-14 rounded-md border border-line bg-white px-2 text-center text-xs font-bold text-primary focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase rows"
+                      onClick={() => setRowCount(form.rows.length + 1)}
+                      disabled={form.rows.length >= 50}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-sm font-bold text-primary hover:bg-mist disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="text-sm font-bold text-accent-ink" aria-hidden>×</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted">Columns</span>
+                    <button
+                      type="button"
+                      aria-label="Decrease columns"
+                      onClick={() => setColumnCount(tableConfig.columns.length - 1)}
+                      disabled={tableConfig.columns.length <= 1}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-sm font-bold text-primary hover:bg-mist disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      aria-label="Number of columns"
+                      min={1}
+                      max={12}
+                      value={tableConfig.columns.length}
+                      onChange={(e) => setColumnCount(Number(e.target.value))}
+                      className="h-7 w-14 rounded-md border border-line bg-white px-2 text-center text-xs font-bold text-primary focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase columns"
+                      onClick={() => setColumnCount(tableConfig.columns.length + 1)}
+                      disabled={tableConfig.columns.length >= 12}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-sm font-bold text-primary hover:bg-mist disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
                 <div className="mb-3 grid gap-3 sm:grid-cols-3">
                   <label className="block text-xs">
@@ -520,6 +622,11 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
                   <th className="px-2 py-2.5 text-right">Taxable</th>
                   <th className="px-2 py-2.5 text-right">GST</th>
                   <th className="px-2 py-2.5 text-right">Line total</th>
+                  {customColumns.map((col) => (
+                    <th key={col.id} className="w-32 px-2 py-2.5">
+                      {col.label}
+                    </th>
+                  ))}
                   <th className="w-10 px-2 py-2.5">
                     <span className="sr-only">Remove</span>
                   </th>
@@ -601,6 +708,20 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
                           )}
                         </td>
                         <td className="px-2 py-3 text-right font-medium tabular-nums text-ink">{line ? `₹${formatMoney(line.lineTotal)}` : '—'}</td>
+                        {customColumns.map((col) => (
+                          <td key={col.id} className="px-2 py-2">
+                            <Input
+                              aria-label={`Line ${i + 1} ${col.label}`}
+                              value={r.customValues?.[col.id] ?? ''}
+                              onChange={(e) =>
+                                updateRow(r.key, {
+                                  customValues: { ...(r.customValues ?? {}), [col.id]: e.target.value },
+                                })
+                              }
+                              placeholder={col.label}
+                            />
+                          </td>
+                        ))}
                         <td className="px-2 py-2">
                           <button
                             type="button"
