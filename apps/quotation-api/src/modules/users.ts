@@ -135,7 +135,7 @@ export function registerUserRoutes(r: ApiRegistry) {
       await assertEngineerCodeFree(body.engineerCode, params.id);
       const updated = await prisma.user.update({ where: { id: params.id }, data: { ...body, updatedById: user.id }, select: userSelect });
       if (body.status === 'DISABLED' || (body.roleId && body.roleId !== existing.roleId)) {
-        await prisma.session.updateMany({ where: { userId: params.id, revokedAt: null }, data: { revokedAt: new Date() } });
+        await prisma.session.updateMany({ where: { userId: params.id, OR: [{ revokedAt: null }, { revokedAt: { isSet: false } }] }, data: { revokedAt: new Date() } });
       }
       const changes = diff(
         { name: existing.name, roleId: existing.roleId, status: existing.status, engineerCode: existing.engineerCode, phone: existing.phone, designation: existing.designation },
@@ -161,7 +161,7 @@ export function registerUserRoutes(r: ApiRegistry) {
         where: { id: params.id },
         data: { passwordHash: await hashPassword(body.temporaryPassword), mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, updatedById: user.id },
       });
-      await prisma.session.updateMany({ where: { userId: params.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await prisma.session.updateMany({ where: { userId: params.id, OR: [{ revokedAt: null }, { revokedAt: { isSet: false } }] }, data: { revokedAt: new Date() } });
       await audit.write({ actorId: user.id, action: 'user.password_reset', entity: 'user', entityId: params.id, ip });
       return undefined;
     },

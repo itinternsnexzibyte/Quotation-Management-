@@ -208,7 +208,7 @@ export function registerProductRoutes(r: ApiRegistry) {
       const product = await prisma.product.findUnique({ where: { id: params.id } });
       if (!product) throw notFound('Product');
       return prisma.$transaction(async (tx) => {
-        const latest = await tx.productPrice.findFirst({ where: { productId: params.id, retiredAt: null }, orderBy: { effectiveFrom: 'desc' } });
+        const latest = await tx.productPrice.findFirst({ where: { productId: params.id, OR: [{ retiredAt: null }, { retiredAt: { isSet: false } }] }, orderBy: { effectiveFrom: 'desc' } });
         if (latest && body.effectiveFrom <= latest.effectiveFrom) {
           throw new AppError('VALIDATION_ERROR', `The new price must start after ${toIsoDate(latest.effectiveFrom)}, when the latest version starts.`, { fields: [{ path: 'effectiveFrom', message: 'Must be later than the latest version.' }] });
         }
@@ -267,7 +267,7 @@ export function registerProductRoutes(r: ApiRegistry) {
       const ids = products.map((p) => p.id);
       const [current, scheduled, templates] = await Promise.all([
         currentPrices(prisma, ids, today),
-        prisma.productPrice.findMany({ where: { productId: { in: ids }, retiredAt: null, effectiveFrom: { gt: today } }, orderBy: { effectiveFrom: 'asc' } }),
+        prisma.productPrice.findMany({ where: { productId: { in: ids }, OR: [{ retiredAt: null }, { retiredAt: { isSet: false } }], effectiveFrom: { gt: today } }, orderBy: { effectiveFrom: 'asc' } }),
         prisma.quotationTemplate.findMany({ where: { active: true }, select: { id: true, name: true } }),
       ]);
       const templateId = query.templateId ?? templates[0]?.id;

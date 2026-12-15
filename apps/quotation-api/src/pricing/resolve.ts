@@ -13,13 +13,22 @@ export function todayIst(now = new Date()): Date {
   return new Date(`${p.yyyy}-${p.mm}-${p.dd}T00:00:00Z`);
 }
 
-const effectiveAt = (at: Date) => ({ effectiveFrom: { lte: at }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: at } }] });
+const effectiveAt = (at: Date) => ({
+  effectiveFrom: { lte: at },
+  OR: [{ effectiveTo: null }, { effectiveTo: { isSet: false } }, { effectiveTo: { gt: at } }],
+});
 
 /** The approved price version in force on a date for each product (latest effective-from wins). */
 export async function currentPrices(client: Client, productIds: string[], at: Date): Promise<Map<string, PriceRow>> {
   if (!productIds.length) return new Map();
   const rows = await client.productPrice.findMany({
-    where: { productId: { in: productIds }, retiredAt: null, ...effectiveAt(at) },
+    where: {
+      productId: { in: productIds },
+      AND: [
+        { OR: [{ retiredAt: null }, { retiredAt: { isSet: false } }] },
+        effectiveAt(at),
+      ],
+    },
     orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
   });
   const map = new Map<string, PriceRow>();
@@ -35,8 +44,10 @@ export async function applicableRules(client: Client, productIds: string[], temp
   const rules = await client.pricingRule.findMany({
     where: {
       active: true,
-      ...effectiveAt(at),
-      AND: [{ OR: [{ scope: 'GLOBAL' }, { scope: 'TEMPLATE', templateId }, { scope: 'PRODUCT', productId: { in: productIds } }] }],
+      AND: [
+        effectiveAt(at),
+        { OR: [{ scope: 'GLOBAL' }, { scope: 'TEMPLATE', templateId }, { scope: 'PRODUCT', productId: { in: productIds } }] },
+      ],
     },
     orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
   });

@@ -56,10 +56,10 @@ export const authStore: AuthStore = {
     await prisma.session.update({ where: { id }, data: { lastSeenAt: at } });
   },
   async revokeSession(id) {
-    await prisma.session.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: new Date() } });
+    await prisma.session.updateMany({ where: { id, OR: [{ revokedAt: null }, { revokedAt: { isSet: false } }] }, data: { revokedAt: new Date() } });
   },
   async revokeUserSessions(userId, exceptSessionId) {
-    await prisma.session.updateMany({ where: { userId, revokedAt: null, ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}) }, data: { revokedAt: new Date() } });
+    await prisma.session.updateMany({ where: { userId, OR: [{ revokedAt: null }, { revokedAt: { isSet: false } }], ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}) }, data: { revokedAt: new Date() } });
   },
   async updatePassword(userId, passwordHash) {
     await prisma.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: false, updatedById: userId } });
