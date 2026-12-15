@@ -200,8 +200,6 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
       if (!r.productId && !r.quantity) continue;
       if (!r.productId) return `Line ${i + 1}: choose a product.`;
       if (!QTY_RE.test(r.quantity) || Number(r.quantity) <= 0) return `Line ${i + 1}: enter a quantity greater than zero (up to 3 decimals).`;
-      const p = products.get(r.productId);
-      if (p && Number(r.quantity) < Number(p.moq)) return `Line ${i + 1}: below the minimum order quantity of ${formatQty(p.moq)}.`;
     }
     return null;
   };
@@ -408,7 +406,6 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
                     const qtyErr = rowError(r.key, 'quantity');
                     const prodErr = rowError(r.key, 'productId');
                     const priceErr = rowError(r.key, 'unitPrice') ?? rowError(r.key, 'discountPercent') ?? rowError(r.key, 'listPrice');
-                    const belowMoq = p && r.quantity && QTY_RE.test(r.quantity) && Number(r.quantity) < Number(p.moq);
                     return (
                       <motion.tr
                         key={r.key}
@@ -435,26 +432,19 @@ export function QuotationBuilder({ existing }: { existing?: QuotationDetail }) {
                           {p && !p.quotable && <NotQuotable p={p} />}
                         </td>
                         <td className="px-2 py-3 text-muted">
-                          {p ? (
-                            <>
-                              {formatQty(p.packageSize)} {p.uom === 'LITRE' ? 'L' : 'kg'}
-                              <span className="block text-xs">MOQ {formatQty(p.moq)}</span>
-                            </>
-                          ) : (
-                            '—'
-                          )}
+                          {p ? `${formatQty(p.packageSize)} ${p.uom === 'LITRE' ? 'L' : 'kg'}` : '—'}
                         </td>
                         <td className="px-2 py-2">
                           <Input
                             aria-label={`Line ${i + 1} quantity`}
                             inputMode="decimal"
                             value={r.quantity}
-                            invalid={Boolean(qtyErr || belowMoq)}
+                            invalid={Boolean(qtyErr)}
                             onChange={(e) => updateRow(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })}
-                            placeholder={p ? formatQty(p.moq) : '0'}
+                            placeholder="1"
                             className="text-right"
                           />
-                          {(qtyErr || belowMoq) && <p className="mt-1 text-xs text-danger">{qtyErr ?? `Minimum ${formatQty(p!.moq)}`}</p>}
+                          {qtyErr && <p className="mt-1 text-xs text-danger">{qtyErr}</p>}
                         </td>
                         <td className="px-2 py-2 text-right">
                           {canOverride && p?.price ? (

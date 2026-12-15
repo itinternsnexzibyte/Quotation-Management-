@@ -141,7 +141,6 @@ export async function priceLines(client: Tx | typeof prisma, user: AuthUser, tem
     const rule = toRuleParams(ruleRow);
     const qty = dec(item.quantity);
     if (qty.lte(0)) issues.push({ path: path('quantity'), message: 'Quantity must be greater than zero.' });
-    else if (qty.lt(p.moq.toString())) issues.push({ path: path('quantity'), message: `Below the minimum order quantity of ${p.moq.toString().replace(/\.?0+$/, '')}.` });
 
     const approved = { listPrice: price.listPrice.toFixed(2), unitPrice: price.unitPrice.toFixed(2), discountPercent: price.discountPercent.toFixed(2) };
     const chosen = { ...approved };
