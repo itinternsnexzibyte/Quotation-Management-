@@ -12,6 +12,7 @@ export default function LoginPage() {
         brandLogo={{ light: '/brand/nexzibyte-logo-light.png', dark: '/brand/nexzibyte-logo.png', alt: 'NexziByte Solutions Pvt Ltd' }}
         logo={<BrandMark letter="Q" />}
         features={['Customer and product masters', 'Server-side pricing that cannot be tampered with', 'Approved Castrol and Tegutec formats', 'Numbered, versioned quotation history']}
+        sampleLogin={{ label: 'Admin', email: 'admin@quotation.local', password: 'DevAdmin-2026q' }}
       />
     </Suspense>
   );

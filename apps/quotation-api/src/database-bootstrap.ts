@@ -42,17 +42,29 @@ export function prepareDatabase(logger: Logger): Promise<void> {
       await ensureRoles();
       await ensureTemplates();
       const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim();
-      if (!email) return;
-      const password = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? '';
-      if (!passwordSchema.safeParse(password).success) {
-        logger.error('BOOTSTRAP_ADMIN_PASSWORD is missing or too weak — first Administrator not created');
-        return;
+      if (email) {
+        const password = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? '';
+        if (!passwordSchema.safeParse(password).success) {
+          logger.error('BOOTSTRAP_ADMIN_PASSWORD is missing or too weak — first Administrator not created');
+        } else {
+          const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
+          if (!existing) {
+            // The bootstrap password is temporary: it must be changed at first sign-in.
+            await createUser(email, process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Administrator', 'ADMIN', password, true);
+            logger.info({ email }, 'First Administrator created (password change required at first sign-in)');
+          }
+        }
       }
-      const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
-      if (existing) return;
-      // The bootstrap password is temporary: it must be changed at first sign-in.
-      await createUser(email, process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Administrator', 'ADMIN', password, true);
-      logger.info({ email }, 'First Administrator created (password change required at first sign-in)');
+
+      // Sample admin login for demo/preview deployments (disable with ENABLE_SAMPLE_LOGIN=false).
+      if (process.env.ENABLE_SAMPLE_LOGIN !== 'false') {
+        const sampleEmail = 'admin@quotation.local';
+        const existingSample = await prisma.user.findFirst({ where: { email: { equals: sampleEmail, mode: 'insensitive' } } });
+        if (!existingSample) {
+          await createUser(sampleEmail, 'Sample Admin', 'ADMIN', 'DevAdmin-2026q', false);
+          logger.info({ email: sampleEmail }, 'Sample Administrator account created');
+        }
+      }
     })();
   }
   return preparation;

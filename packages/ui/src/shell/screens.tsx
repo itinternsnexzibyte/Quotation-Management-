@@ -57,12 +57,18 @@ export function PortalSwitch({ value, onChange, label, adminDisabled }: { value:
   );
 }
 
+export interface SampleLogin {
+  label: string;
+  email: string;
+  password: string;
+}
+
 /**
  * Inverted Asymmetric Editorial Sign-in Screen:
  * Left: Sculpted Alabaster Ivory Card with Champagne Filigree
  * Right: Deep Velvet Burgundy Atelier Showcase with Guilloché Orbits
  */
-export function LoginScreen({ appName, tagline, company, logo, brandLogo, features }: { appName: string; tagline: string; company: string; logo: ReactNode; brandLogo?: BrandLogo; features: string[] }) {
+export function LoginScreen({ appName, tagline, company, logo, brandLogo, features, sampleLogin }: { appName: string; tagline: string; company: string; logo: ReactNode; brandLogo?: BrandLogo; features: string[]; sampleLogin?: SampleLogin }) {
   const params = useSearchParams();
   const qc = useQueryClient();
   const [email, setEmail] = useState('');
@@ -160,6 +166,36 @@ export function LoginScreen({ appName, tagline, company, logo, brandLogo, featur
                 Enter Workspace
               </Button>
             </div>
+            {sampleLogin && (
+              <div className="mt-5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-accent/45 bg-gradient-to-br from-mist/75 via-white to-accent-bg/65 p-3.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.12em] text-primary">
+                    <Sparkles className="h-3.5 w-3.5 text-accent-ink" aria-hidden />
+                    Sample Login ({sampleLogin.label})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(sampleLogin.email);
+                      setPassword(sampleLogin.password);
+                      setErrors({});
+                      setFormError(null);
+                    }}
+                    className="fx-btn rounded-md border border-primary/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary hover:text-[#fffaf5]"
+                  >
+                    Auto-fill
+                  </button>
+                </div>
+                <div className="font-mono-num mt-2 space-y-0.5 text-[11px] text-muted">
+                  <div>
+                    Email: <span className="font-semibold text-ink">{sampleLogin.email}</span>
+                  </div>
+                  <div>
+                    Pass: <span className="font-semibold text-ink">{sampleLogin.password}</span>
+                  </div>
+                </div>
+              </div>
+            )}
             <p className="mt-5 text-center text-xs text-muted">Forgotten your password? Contact your administrator for a reset.</p>
           </form>
         </div>
