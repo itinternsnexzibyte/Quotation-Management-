@@ -51,8 +51,24 @@ export interface TemplateVersionLike {
   clientApproved: boolean;
 }
 
-const UOM_LABEL = { LITRE: 'L', KG: 'kg' } as const;
+const UOM_LABEL = { LITRE: 'Ltr', KG: 'Kg' } as const;
 const FREIGHT_LABEL: Record<string, string> = { INCLUDED: 'Included in price', EXTRA_AT_ACTUALS: 'Extra at actuals' };
+
+function formatDmy(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : iso;
+}
+
+function formatOrdinalDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return iso;
+  const day = d.getUTCDate();
+  const suffix = day % 10 === 1 && day !== 11 ? 'st' : day % 10 === 2 && day !== 12 ? 'nd' : day % 10 === 3 && day !== 13 ? 'rd' : 'th';
+  const month = d.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+  return `${day}${suffix} ${month} ${d.getUTCFullYear()}`;
+}
 
 const WATERMARK_CSS = `
 .nx-watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9999; }
@@ -69,12 +85,33 @@ export function renderQuotationHtml(version: TemplateVersionLike, data: RenderDa
     throw new AppError('VALIDATION_ERROR', `The template layout has a syntax error: ${(e as Error).message.split('\n')[0]}`);
   }
   const t = data.totals;
+  const firstGst = data.items[0]?.gstRate ? Number(data.items[0].gstRate) : 18;
+  const gstTerms = firstGst > 0 ? `Extra ${Number.isInteger(firstGst) ? firstGst : firstGst.toFixed(2)}%` : 'Not applicable';
+  const freightNoteLabels = data.freightNotes.map((n) => FREIGHT_LABEL[n] ?? n);
+  const freightSummary = freightNoteLabels.length
+    ? freightNoteLabels.join(', ')
+    : Number(t.freightTotal) > 0
+      ? `₹ ${t.freightTotal}`
+      : 'FOC for 5 Barrels or more';
+  const company = {
+    ...data.company,
+    name: 'S R ENGINEERS',
+    addressLines: data.company.addressLines?.length
+      ? data.company.addressLines
+      : ['Plot No. 29, IInd Floor, Phase II, Paigha Colony, S.P. Road, Secunderabad, Telangana, India. 500003'],
+  };
   const context = {
     ...data,
+    company,
+    companyAddressLine: company.addressLines.join(', '),
+    dateDmy: formatDmy(data.quotation.date),
+    validUntilLong: formatOrdinalDate(data.quotation.validUntil),
+    gstTerms,
+    freightSummary,
     items: data.items.map((i) => ({ ...i, uomLabel: UOM_LABEL[i.uom] })),
     totals: { ...t, hasDiscount: Number(t.discountTotal) !== 0, hasFreight: Number(t.freightTotal) !== 0, hasRoundOff: Number(t.roundOff) !== 0 },
     amountInWords: rupeesInWords(t.grandTotal),
-    freightNoteLabels: data.freightNotes.map((n) => FREIGHT_LABEL[n] ?? n),
+    freightNoteLabels,
     fixed: (version.fixedContent ?? {}) as Record<string, string>,
     assets: (version.assets ?? {}) as Record<string, string>,
   };

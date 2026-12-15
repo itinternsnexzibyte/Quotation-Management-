@@ -76,19 +76,24 @@ export type SettingKey = keyof typeof SETTINGS;
 export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]>;
 
 export const DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
-  company: { name: '', addressLines: [], gstin: '', phone: '', email: '', website: '' },
+  company: {
+    name: 'S R ENGINEERS',
+    addressLines: ['Plot No. 29, IInd Floor, Phase II, Paigha Colony, S.P. Road, Secunderabad, Telangana, India. 500003'],
+    gstin: '',
+    phone: '(040) 2790 6209, 2790 6407, 2790 5312',
+    email: 'engineers@srgroup.in',
+    website: 'www.srgroup.in',
+  },
   numbering: {
-    // Provisional structure from the specification (engineer code + company code + date + daily
-    // sequence). The exact pattern, padding and reset rule are pending client confirmation.
-    pattern: '{ENG}{CMP}{YY}{MM}{DD}{SEQ}',
-    sequencePadding: 2,
-    resetPolicy: 'DAILY',
-    companyCode: '',
+    pattern: 'SRE/CIL/{SEQ}',
+    sequencePadding: 6,
+    resetPolicy: 'NEVER',
+    companyCode: 'SRE',
     revisionMode: 'SUFFIX',
     revisionSuffix: '-R{REV}',
-    confirmed: false,
+    confirmed: true,
   },
-  quotationDefaults: { priceValidityDays: null, expiringWithinDays: 7, customerCodePrefix: 'CUS', customerCodePadding: 5 },
+  quotationDefaults: { priceValidityDays: 30, expiringWithinDays: 7, customerCodePrefix: 'CUS', customerCodePadding: 5 },
   reports: { productSummaryEnabled: false },
 };
 

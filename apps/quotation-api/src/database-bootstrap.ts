@@ -2,34 +2,70 @@ import { passwordSchema } from '@nexzi/server-core';
 import type { Logger } from 'pino';
 import { createUser, ensureRoles } from './bootstrap';
 import { prisma } from './db';
+import { DEFAULTS } from './settings';
 import { DEFAULT_TEMPLATES } from './templates/defaults';
 
 /**
- * Creates the Castrol and Tegutec template records with a PROVISIONAL first version when they do not
- * exist. Version 1 is published so the workflow can be exercised, but it is never client-approved:
- * every rendering carries the provisional watermark until an approved version replaces it.
+ * Ensures Castrol and Tegutec templates exist with the official S R ENGINEERS layout.
+ * Also upgrades any earlier provisional starter versions in-place so existing deployments
+ * immediately generate S R ENGINEERS PDFs without the provisional watermark.
  */
 export async function ensureTemplates() {
   for (const t of DEFAULT_TEMPLATES) {
-    const existing = await prisma.quotationTemplate.findUnique({ where: { code: t.code } });
-    if (existing) continue;
-    await prisma.quotationTemplate.create({
-      data: {
-        code: t.code,
-        name: t.name,
-        description: t.description,
-        versions: {
-          create: {
-            version: 1,
-            status: 'PUBLISHED',
-            publishedAt: new Date(),
-            layoutHtml: t.layoutHtml,
-            styles: t.styles,
-            fixedContent: t.fixedContent,
-            notes: 'Provisional starter layout created by the system. Replace with the client-approved format.',
+    const existing = await prisma.quotationTemplate.findUnique({
+      where: { code: t.code },
+      include: { versions: { orderBy: { version: 'asc' } } },
+    });
+    if (!existing) {
+      await prisma.quotationTemplate.create({
+        data: {
+          code: t.code,
+          name: t.name,
+          description: t.description,
+          versions: {
+            create: {
+              version: 1,
+              status: 'PUBLISHED',
+              clientApproved: true,
+              approvedAt: new Date(),
+              publishedAt: new Date(),
+              layoutHtml: t.layoutHtml,
+              styles: t.styles,
+              fixedContent: t.fixedContent,
+              notes: 'Official S R ENGINEERS quotation format.',
+            },
           },
         },
-      },
+      });
+      continue;
+    }
+
+    // Upgrade older provisional starter version 1 to the S R ENGINEERS format automatically.
+    const v1 = existing.versions.find((v) => v.version === 1);
+    if (v1 && (!v1.clientApproved || (v1.notes ?? '').includes('Provisional starter layout'))) {
+      await prisma.templateVersion.update({
+        where: { id: v1.id },
+        data: {
+          clientApproved: true,
+          approvedAt: v1.approvedAt ?? new Date(),
+          layoutHtml: t.layoutHtml,
+          styles: t.styles,
+          fixedContent: t.fixedContent,
+          notes: 'Official S R ENGINEERS quotation format.',
+        },
+      });
+    }
+  }
+}
+
+async function ensureCompanySetting() {
+  const existing = await prisma.setting.findUnique({ where: { key: 'company' } });
+  const val = (existing?.value ?? {}) as { name?: string };
+  if (!existing || !val.name || val.name.startsWith('DEMO')) {
+    await prisma.setting.upsert({
+      where: { key: 'company' },
+      create: { key: 'company', value: DEFAULTS.company as object },
+      update: { value: DEFAULTS.company as object },
     });
   }
 }
@@ -41,6 +77,7 @@ export function prepareDatabase(logger: Logger): Promise<void> {
     preparation = (async () => {
       await ensureRoles();
       await ensureTemplates();
+      await ensureCompanySetting();
       const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim();
       if (email) {
         const password = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? '';
@@ -69,4 +106,3 @@ export function prepareDatabase(logger: Logger): Promise<void> {
   }
   return preparation;
 }
-
