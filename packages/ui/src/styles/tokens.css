@@ -29,9 +29,9 @@
   --color-danger: #b81d38;
   --color-danger-bg: #fde8ec;
 
-  --font-display: var(--font-playfair), 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', 'Segoe UI Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-jetbrains), 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   --radius-card: 1.125rem;
   --shadow-card: 0 2px 4px rgb(33 7 16 / 0.04), 0 12px 32px -14px rgb(107 18 43 / 0.14);
